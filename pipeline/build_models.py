@@ -30,6 +30,9 @@ H = 0x630
 SEX = ('m', 'f')
 
 
+ARMOR_LAYOUT = 10  # ComponentRegionRect layout of the armor atlas (regions Armor_*)
+
+
 def table(d, name):
     return list(json.load(open(os.path.join(d, name + '.json'), encoding='utf-8')).values())[0]
 
@@ -84,11 +87,41 @@ def parse_m3(data):
     for s in range(ns):
         o = base + soff + s * 0x70
         si, sv, ic, _vc = struct.unpack_from('<4I', data, o)
+        mat = struct.unpack_from('<H', data, o + 0x16)[0]
         grp, _, part = struct.unpack_from('<3H', data, o + 0x1e)
         mesh = groups[grp] if grp != 0xFFFF and grp < len(groups) else 0
-        subs.append([len(idx), ic, mesh, part])
+        subs.append([len(idx), ic, mesh, part, mat])
         idx.extend(sv + local[k] for k in range(si, si + ic))
-    return {'nv': nv, 'ni': len(idx), 'scale': scale, 'subs': subs}, pos, uv, idx, (list(bidx), bw)
+    return {'nv': nv, 'ni': len(idx), 'scale': scale, 'subs': subs, 'mats': materials(data)}, pos, uv, idx, (list(bidx), bw)
+
+
+def materials(data):
+    """Per material 's' (samples the skin atlas) or 'a' (the armor atlas). Textures (+0x1c0, 32 bytes
+    each) start with a type: 1/2 skin colour/normal, 5/6 armor colour/normal. A material (+0x1f0) names
+    its colour and normal texture as two consecutive indices; in materials with the 304 marker they
+    follow it, otherwise the first such pair of known type counts. Unknown: 'a'."""
+    q = lambda o: struct.unpack_from('<Q', data, o)[0]  # noqa: E731
+    tn, toff, mn, moff = q(0x1c0), q(0x1c8), q(0x1f0), q(0x1f8)
+    if not mn:
+        return []
+    types = [struct.unpack_from('<I', data, H + toff + i * 32)[0] & 0xffff for i in range(tn)]
+    size = (q(0x258) - moff) // mn if q(0x250) and q(0x258) > moff else 352
+    out = []
+    for m in range(mn):
+        w = struct.unpack_from('<%dH' % (size // 2), data, H + moff + m * size)
+        kind = None
+        cands = list(range(len(w) - 1))
+        for i in range(len(w) - 5):
+            if w[i:i + 4] == (304, 0, 0, 0):
+                cands = [i + 4] + cands
+                break
+        for i in cands:
+            a, b = w[i], w[i + 1]
+            if b == a + 1 and b < tn and types[a] in (1, 5) and types[b] in (2, 6):
+                kind = 's' if types[a] == 1 else 'a'
+                break
+        out.append(kind or 'a')
+    return out
 
 
 def write_geo(path, pos, uv, idx, skin=None):
@@ -118,7 +151,7 @@ def main():
         os.makedirs(os.path.join(out, d), exist_ok=True)
 
     files = {}
-    for dp, _, fs in [w for r in ('Character', 'Dev') for w in os.walk(os.path.join(a.client, 'Art', r))]:
+    for dp, _, fs in [w for r in ('Character', 'Dev', 'Item') for w in os.walk(os.path.join(a.client, 'Art', r))]:
         for f in fs:
             full = os.path.join(dp, f)
             files[os.path.relpath(full, a.client).replace(os.sep, '\\').lower()] = full
@@ -138,6 +171,7 @@ def main():
     if ramp_src:  # one row per DyeColorRamp.rampIndex, 256 shades
         shutil.copyfile(ramp_src, os.path.join(out, 'tex', 'dyeramp-skin.tex'))
     cc = table(db, 'CharacterCustomization')
+    armor_sets = table(db, 'CharacterCreationArmorSet')
     combos = sorted({(r['raceId'], r['gender']) for r in cc if r['raceId'] in races and r['gender'] in (0, 1)})
 
     geo_done, tex_done = {}, {}
@@ -184,6 +218,7 @@ def main():
         if race:  # some names leave out the race: CHR_Skin_01_Color -> CHR_Skin_01_Mordesh_M_Color
             head, _, tail = stem.rpartition('_')
             cands.append('%s_%s_%s_%s' % (head, race['enumName'].lower(), 'mf'[sex], tail))
+            cands.append('%s_%s_%s' % (head, 'mf'[sex], tail))  # armor: AMR_Medium_002A_Color -> ..._002A_M_Color
         key = next((k for k in (c + '.' + region.lower() + '.tex' for c in cands) if k in files), None)
         if key is None:
             return None
@@ -208,11 +243,14 @@ def main():
         if not body:
             continue
         parts, disp = {}, {}
-        for r in rows:
-            i = r['itemDisplayId']
-            if i in disp or i not in displays:
-                continue
+        arm_lay = rects.get(ARMOR_LAYOUT, [])
+
+        def build(i):
+            """Display entry: model, mesh groups, skin layer (tex/mask/dye, only the regions its
+            componentRegionFlags name), armor layer (atex/amask on the armor atlas), body type."""
             it = displays[i]
+            rf = it['componentRegionFlags']
+            on = lambda reg: not rf or (rf >> reg) & 1  # noqa: E731
             e = {}
             if it['skinnedModel']:
                 m = model(it['skinnedModel'], race, sex, body)
@@ -225,14 +263,20 @@ def main():
             if it['skinColorMap']:
                 tex = {}
                 for reg_id, *_ in lay:
-                    t = texture(it['skinColorMap'], regions[reg_id], race, sex)
-                    if t:
+                    if on(reg_id) and (t := texture(it['skinColorMap'], regions[reg_id], race, sex)):
                         tex[reg_id] = t
                 if tex:
                     e['tex'] = tex
                 if it['skinMaskMap']:
                     # blend weights for the layer; a region without a mask piece is left alone
-                    e['mask'] = {reg_id: t for reg_id, *_ in lay if (t := texture(it['skinMaskMap'], regions[reg_id], race, sex))}
+                    e['mask'] = {reg_id: t for reg_id, *_ in lay if on(reg_id) and (t := texture(it['skinMaskMap'], regions[reg_id], race, sex))}
+            if it['armorColorMap']:
+                atex = {reg_id: t for reg_id, *_ in arm_lay if on(reg_id) and (t := texture(it['armorColorMap'], regions[reg_id], race, sex))}
+                if atex:
+                    e['atex'] = atex
+                    if it['armorMaskMap']:
+                        e['amask'] = {reg_id: t for reg_id, *_ in arm_lay if on(reg_id) and (t := texture(it['armorMaskMap'], regions[reg_id], race, sex))}
+                    e['prio'] = it['componentPriority']
             # body type: ModelPose Default_BodyType_A-F (body-type keys 0-5) with a weight
             pose = poses.get(it['modelPoseId'])
             if pose and pose['description'].startswith('Default_BodyType_'):
@@ -241,12 +285,35 @@ def main():
             cset = color_sets.get(it['itemColorSetId'])
             ramp = ramps.get(cset['dyeColorRampId00']) if cset else None
             if ramp and ramp['componentMapEnum'] == 0 and it['skinDyeMap'] and ramp_src:
-                dye = {reg_id: t for reg_id, *_ in lay if (t := texture(it['skinDyeMap'], regions[reg_id], race, sex))}
+                dye = {reg_id: t for reg_id, *_ in lay if on(reg_id) and (t := texture(it['skinDyeMap'], regions[reg_id], race, sex))}
                 if dye:
                     e['dye'] = dye
                     e['ramp'] = ramp['rampIndex']
+            return e
+
+        for r in rows:
+            i = r['itemDisplayId']
+            if i in disp or i not in displays:
+                continue
+            e = build(i)
             e['slot'] = r['itemSlotId']
             disp[i] = e
+        # creation outfits: per class the three gear sets (CharacterCreationArmorSet), armor only
+        armor = {}
+        for st in armor_sets:
+            ids = []
+            for k in range(12):
+                i = st['itemDisplayId%02d' % k]
+                if not i or i not in displays or displays[i]['objectModel']:
+                    continue  # weapons (objectModel) are not shown
+                if i not in disp:
+                    e = build(i)
+                    if not (e.get('m') or e.get('atex') or e.get('tex')):
+                        continue
+                    e['slot'] = 'armor'
+                    disp[i] = e
+                ids.append(i)
+            armor.setdefault(st['classId'], [[], [], []])[st['creationGearSetEnum']] = ids
         # face sliders: [ModelBone id, kind (s scale, r rotation, p position), axis, factor, CustomizationParameter id]
         sliders = []
         for r in sorted(pmap, key=lambda r: (r['dataOrder'], r['ID'])):
@@ -259,6 +326,7 @@ def main():
                         sliders.append([r['modelBoneId'], kind, axis, pr[k], r['customizationParameterId']])
         doc = {
             'race': race_id, 'sex': sex, 'body': body, 'parts': parts, 'layout': lay, 'displays': disp, 'sliders': sliders,
+            'armor': armor, 'alayout': arm_lay,
             'rows': [[r['itemSlotId'], r['itemDisplayId'], r['characterCustomizationLabelId00'], r['value00'],
                       r['characterCustomizationLabelId01'], r['value01']] for r in rows],
         }

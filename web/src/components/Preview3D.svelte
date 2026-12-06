@@ -8,13 +8,13 @@
   import { decodeTex } from '../lib/wstex.js';
   import { app } from '../lib/state.svelte.js';
 
-  let { race, gender, labels, face = {} } = $props();
+  let { race, gender, labels, face = {}, outfit = null } = $props();  // outfit: [classId, gear set 0-2]
   const de = $derived(app.lang === 'de');
 
   let host = $state();
   let status = $state('');
   let missing = $state(false);
-  let renderer, scene, camera, controls, root, atlasCanvas, atlasTex, material;
+  let renderer, scene, camera, controls, root, atlasCanvas, atlasTex, material, armorCanvas, armorTex, armorMaterial;
   let doc = null, docKey = '';
   const geoCache = new Map(), texCache = new Map();
   let index = null;
@@ -154,6 +154,27 @@
     return new THREE.Matrix4().makeTranslation(px, py, pz).multiply(A).multiply(S)
       .multiply(A.clone().transpose()).multiply(new THREE.Matrix4().makeTranslation(-px, -py, -pz));
   }
+  // per vertex without weights: the body bone (with an id) whose rest position is nearest, else -1
+  function rigidBones(g, body) {
+    const n = g.pos.length / 3, out = new Int16Array(n).fill(-1);
+    const rest = boneWorld(body.skel, 'd', null), o = body.skel[0].o || [0, 0, 0];
+    const cand = body.skel.map((b, i) => (b.id != null && i > 0 ? i : -1)).filter((i) => i >= 0)
+      .map((i) => [i, rest[i].elements[12] - o[0], rest[i].elements[13] - o[1], rest[i].elements[14] - o[2]]);
+    for (let i = 0; i < n; i++) {
+      let w = 0;
+      for (let k = 0; k < 4; k++) w += g.skin.w[i * 4 + k];
+      if (w) continue;
+      const x = g.pos[i * 3], y = g.pos[i * 3 + 1], z = g.pos[i * 3 + 2];
+      let best = -1, bd = Infinity;
+      for (const [j, bx, by, bz] of cand) {
+        const dd = (x - bx) ** 2 + (y - by) ** 2 + (z - bz) ** 2;
+        if (dd < bd) { bd = dd; best = j; }
+      }
+      out[i] = best;
+    }
+    return out;
+  }
+
   function applyPose() {
     const d = doc;
     if (!d || !current.length || !d.body.skel) return;
@@ -166,7 +187,9 @@
         const sm = sliderMat(bn, d.sliders || []);
         return sm ? B[bn[0]].clone().multiply(sm) : B[bn[0]];
       });
-      const out = geo.attributes.position.array, src = g.pos, sb = g.skin.b, sw = g.skin.w;
+      // vertices without weights (some shoulder pieces carry none) follow the nearest body bone
+      if (!g.rigid) g.rigid = rigidBones(g, d.body);
+      const out = geo.attributes.position.array, src = g.pos, sb = g.skin.b, sw = g.skin.w, rig = g.rigid;
       for (let i = 0, n = src.length / 3; i < n; i++) {
         acc.set(0, 0, 0);
         let wsum = 0;
@@ -178,7 +201,9 @@
           v.set(src[i * 3], src[i * 3 + 1], src[i * 3 + 2]).applyMatrix4(m);
           acc.addScaledVector(v, w); wsum += w;
         }
-        if (wsum) acc.multiplyScalar(1 / wsum); else acc.set(src[i * 3], src[i * 3 + 1], src[i * 3 + 2]);
+        if (wsum) acc.multiplyScalar(1 / wsum);
+        else if (rig[i] >= 0) acc.set(src[i * 3], src[i * 3 + 1], src[i * 3 + 2]).applyMatrix4(B[rig[i]]);
+        else acc.set(src[i * 3], src[i * 3 + 1], src[i * 3 + 2]);
         out[i * 3] = acc.x; out[i * 3 + 1] = acc.y; out[i * 3 + 2] = acc.z;
       }
       geo.attributes.position.needsUpdate = true;
@@ -209,12 +234,17 @@
     missing = false;
     const sel = {};
     for (const [k, v] of Object.entries(labels || {})) sel[+k] = v;
-    const chosen = pick(d, sel);
+    const looks = pick(d, sel);
+    // creation outfit of the chosen class and gear set (CharacterCreationArmorSet)
+    const armorIds = (outfit && d.armor?.[outfit[0]]?.[outfit[1]]) || [];
+    const armor = armorIds.map((id) => ({ slot: 'armor', id, e: d.displays[id] })).filter((x) => x.e);
+    const chosen = [...looks, ...armor];
     bodyType = chosen.find((c) => c.e.pose)?.e.pose || null;
     const meshes = new Set(chosen.flatMap((c) => c.e.mesh || []));
     // the body's own ears or horns (body parts 11/12 ears, 96 Draken horns) give way to the
     // ear/horn model of slot 27, which carries the same body part ids
-    const hideParts = new Set(chosen.filter((c) => c.slot === 27 && c.e.m && d.parts[c.e.m])
+    // armor models likewise replace the body pieces they carry (torso, arms, legs, ...)
+    const hideParts = new Set(chosen.filter((c) => (c.slot === 27 || c.slot === 'armor') && c.e.m && d.parts[c.e.m])
       .flatMap((c) => d.parts[c.e.m].subs.map((x) => x[3]).filter(Boolean)));
     const parts = [d.body, ...chosen.filter((c) => c.e.m && d.parts[c.e.m]).map((c) => d.parts[c.e.m])];
     const geos = await Promise.all(parts.map(getGeo));
@@ -226,7 +256,16 @@
     const imgs = await Promise.all(layers.map((c) => Promise.all(Object.entries(c.e.tex)
       .filter(([reg]) => !c.e.mask || c.e.mask[reg])
       .map(async ([reg, name]) => [reg, await getPiece(name, c.e.mask?.[reg], c.e.dye?.[reg], c.e.ramp)]))));
+    // armor atlas (layout 10), pieces by priority, low first
+    const arect = Object.fromEntries((d.alayout || []).map(([id, x0, y0, x1, y1]) => [id, [x0, y0, x1 - x0, y1 - y0]]));
+    const alayers = armor.filter((c) => c.e.atex).sort((a, b) => (a.e.prio || 0) - (b.e.prio || 0));
+    const aimgs = await Promise.all(alayers.map((c) => Promise.all(Object.entries(c.e.atex)
+      .map(async ([reg, name]) => [reg, await getPiece(name, c.e.amask?.[reg])]))));
     if (my !== token) return;
+    const actx = armorCanvas.getContext('2d');
+    actx.fillStyle = '#5d5a55'; actx.fillRect(0, 0, 1024, 1024);
+    for (const list of aimgs) for (const [reg, c] of list) if (c && arect[reg]) actx.drawImage(c, ...arect[reg]);
+    armorTex.needsUpdate = true;
     const ctx = atlasCanvas.getContext('2d');
     ctx.fillStyle = '#7d7468'; ctx.fillRect(0, 0, 1024, 1024);
     for (const list of imgs) for (const [reg, c] of list) if (c && rect[reg]) ctx.drawImage(c, ...rect[reg]);
@@ -238,20 +277,24 @@
     let faceGeo = null;
     parts.forEach((meta, i) => {
       const g = geos[i];
-      const idx = [];
-      for (const [start, count, mesh, part] of meta.subs) {
+      const idx = [], aidx = [];
+      for (const [start, count, mesh, part, mat] of meta.subs) {
         // Hat_Hair01-03 (124-126) are hair versions for under a hat: mesh 0 is the hair without one
         // the high bit (0x10000) marks a group's default variant; the low 16 bits are the ModelMesh id
         if (mesh && !meshes.has(mesh & 0xffff)) continue;
         if (i === 0 && hideParts.has(part)) continue;
-        for (let k = start; k < start + count; k++) idx.push(g.idx[k]);
+        // a material of an armor model samples either the skin atlas or the armor atlas
+        const into = meta.mats?.[mat] === 'a' ? aidx : idx;
+        for (let k = start; k < start + count; k++) into.push(g.idx[k]);
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(g.pos), 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2));
-      geo.setIndex(idx);
+      geo.setIndex([...idx, ...aidx]);
+      geo.addGroup(0, idx.length, 0);
+      if (aidx.length) geo.addGroup(idx.length, aidx.length, 1);
       geo.computeVertexNormals();
-      root.add(new THREE.Mesh(geo, material));
+      root.add(new THREE.Mesh(geo, [material, armorMaterial]));
       current.push({ meta, g, geo, body: i === 0 });
       if (meta.file === faceFile) faceGeo = geo;
     });
@@ -304,6 +347,10 @@
     atlasTex = new THREE.CanvasTexture(atlasCanvas);
     atlasTex.flipY = false; atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.anisotropy = 4;
     material = new THREE.MeshStandardMaterial({ map: atlasTex, roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
+    armorCanvas = document.createElement('canvas'); armorCanvas.width = armorCanvas.height = 1024;
+    armorTex = new THREE.CanvasTexture(armorCanvas);
+    armorTex.flipY = false; armorTex.colorSpace = THREE.SRGBColorSpace; armorTex.anisotropy = 4;
+    armorMaterial = new THREE.MeshStandardMaterial({ map: armorTex, roughness: 0.6, metalness: 0.1, side: THREE.DoubleSide });
     const resize = () => {
       const w = host.clientWidth, h = host.clientHeight;
       renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -314,7 +361,7 @@
     return () => { ro.disconnect(); renderer.setAnimationLoop(null); renderer.dispose(); controls.dispose(); };
   });
 
-  $effect(() => { race; gender; JSON.stringify(labels); if (renderer) update(); });
+  $effect(() => { race; gender; JSON.stringify(labels); JSON.stringify(outfit); if (renderer) update(); });
   $effect(() => { stand; JSON.stringify(face); if (renderer) applyPose(); });
 </script>
 

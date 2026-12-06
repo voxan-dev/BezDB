@@ -12,7 +12,7 @@ Uses bezgelor's tools/archive/unpack.py and tools/tbl_extractor/tbl_extractor.py
 archives and tables. Steps whose output already exists are skipped; pass --fresh to redo all.
 Needs Python 3.8+, numpy and Pillow (for the icons).
 """
-import argparse, os, shutil, subprocess, sys
+import argparse, json, os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -20,6 +20,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def run(*cmd):
     print('>', ' '.join(str(c) for c in cmd), flush=True)
     subprocess.run([str(c) for c in cmd], check=True)
+
+
+def creation_armor_folders(db):
+    def rows(name):
+        with open(os.path.join(db, name + '.json'), encoding='utf-8') as fh:
+            r = json.load(fh)
+        return r if isinstance(r, list) else next(iter(r.values()))
+    disp = {r['ID']: r for r in rows('ItemDisplay')}
+    out = set()
+    for st in rows('CharacterCreationArmorSet'):
+        for k in range(12):
+            it = disp.get(st['itemDisplayId%02d' % k])
+            if it and it['skinnedModel'] and not it['objectModel']:
+                for f in ('skinnedModel', 'armorColorMap', 'armorMaskMap', 'skinColorMap'):
+                    if it[f]:
+                        out.add(it[f].replace('\\', '/').rsplit('/', 1)[0])
+    return sorted(out)
 
 
 def main():
@@ -55,6 +72,10 @@ def main():
         run(py, '-I', unpack, 'extract', idx('ClientDataDE'), 'de-DE.bin', os.path.join(w, 'lang'), '--flat')
     if not os.path.isdir(os.path.join(w, 'DB-json')):
         run(py, '-I', tbl, '--batch', os.path.join(w, 'client', 'DB'), os.path.join(w, 'DB-json'))
+    if not os.path.isdir(os.path.join(w, 'client', 'Art', 'Item', 'Armor')):
+        # only the folders of the character-creation outfits (CharacterCreationArmorSet)
+        for folder in creation_armor_folders(os.path.join(w, 'DB-json')):
+            run(py, '-I', unpack, 'extract', idx('ClientData'), folder + '/*', os.path.join(w, 'client'))
     jh = os.path.join(w, 'jabbithole.sqlite')
     if a.fresh or not os.path.exists(jh):
         run(py, os.path.join(HERE, 'dump2sqlite.py'), a.jabbithole, jh)

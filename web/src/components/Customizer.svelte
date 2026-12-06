@@ -15,7 +15,12 @@
   let code = $state('');
   let copied = $state(false);
   let raw = $state(null);
-  let face = $state({});         // face slider values by CustomizationParameter id (preview only)
+  let face = $state({});
+  // creation outfits (preview only): class and gear set 0-2, null = none
+  const CLASSES = [[1, 'Warrior', 'Krieger'], [2, 'Engineer', 'Techniker'], [3, 'Esper', 'Esper'], [4, 'Medic', 'Sanitäter'], [5, 'Stalker', 'Meuchler'], [7, 'Spellslinger', 'Arkanschütze']];
+  let cls = $state(1);
+  let tier = $state(null);
+  const outfit = $derived(tier === null ? null : [cls, tier]);         // face slider values by CustomizationParameter id (preview only)
 
   // one control per slider parameter (several bones can share one, e.g. left and right eye)
   const faceParams = $derived.by(() => {
@@ -168,7 +173,16 @@
 
       <section class="card preview">
         <h2>{de ? 'Vorschau' : 'Preview'}</h2>
-        {#await preview}<p class="muted">{t('loading')}</p>{:then mod}{@const P = mod.default}<P race={char.race} gender={char.gender} labels={char.labels} {face} />{/await}
+        {#await preview}<p class="muted">{t('loading')}</p>{:then mod}{@const P = mod.default}<P race={char.race} gender={char.gender} labels={char.labels} {face} {outfit} />
+        <div class="outfit">
+          <label class="muted small">{de ? 'Rüstung (nur Vorschau)' : 'Armor (preview only)'}
+            <select bind:value={cls}>{#each CLASSES as [id, en, dn]}<option value={id}>{de ? dn : en}</option>{/each}</select>
+          </label>
+          <div class="tiers">
+            <button class:on={tier === null} onclick={() => (tier = null)}>{de ? 'Keine' : 'None'}</button>
+            {#each [0, 1, 2] as k}<button class:on={tier === k} onclick={() => (tier = k)}>{de ? 'Stufe' : 'Tier'} {k + 1}</button>{/each}
+          </div>
+        </div>{/await}
       </section>
 
       <section class="card opts">
@@ -220,6 +234,11 @@
   .grid { display: grid; grid-template-columns: 320px minmax(0, 1fr) 400px; gap: 1.2rem; align-items: start; }
   .col { display: grid; gap: 1.2rem; }
   .preview { position: sticky; top: 1rem; }
+  .outfit { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; margin-top: .7rem; }
+  .outfit label { display: flex; gap: .5rem; align-items: center; }
+  .tiers { display: flex; gap: .3rem; }
+  .tiers button { border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); border-radius: 8px; padding: .3rem .6rem; cursor: pointer; font-size: .82rem; }
+  .tiers button.on { color: var(--accent); border-color: var(--accent); }
   h2.sub { margin-top: 1.4rem; display: flex; align-items: center; gap: .5rem; }
   .tag { text-transform: none; letter-spacing: 0; font-size: .72rem; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 999px; padding: .05rem .5rem; }
   .small-btn { margin-top: .6rem; font-size: .82rem; }

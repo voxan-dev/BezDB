@@ -37,7 +37,8 @@ def bones(d):
         for t in range(8):
             c = struct.unpack_from('<I', d, o + 0x10 + t * 24)[0]
             tracks.append((c, end + _q(d, o + 0x18 + t * 24), end + _q(d, o + 0x20 + t * 24)))
-        out.append({'gid': gid, 'par': par, 'bind': bind, 'tracks': tracks})
+        piv = np.array(struct.unpack_from('<3f', d, o + 0x150))
+        out.append({'gid': gid, 'par': par, 'bind': bind, 'tracks': tracks, 'piv': piv})
     return out
 
 
@@ -139,22 +140,47 @@ def skeleton(d):
 
 
 def body_ids(d):
-    """(ModelBone id -> bone index, bind matrices) of a body model."""
+    """(ModelBone id -> bone index, bind matrices, parents) of a body model."""
     bs = bones(d)
-    return {b['gid']: i for i, b in enumerate(bs) if b['gid'] >= 0}, [b['bind'] for b in bs]
+    return ({b['gid']: i for i, b in enumerate(bs) if b['gid'] >= 0}, [b['bind'] for b in bs], [b['par'] for b in bs],
+            np.array([b['piv'] for b in bs]))
 
 
 def part_bones(d, body):
     """Per bone of a part (face, hair, horns, tail): [body bone it follows, ModelBone id or -1, pivot
     xyz, unit axes x y z]. A bone follows the body bone with its id, else the body bone with the same
-    bind matrix (bones without an id, e.g. forearms or tail bones), else its nearest ancestor that does."""
-    ids, binds = body
+    bind matrix (bones without an id, e.g. forearms or tail bones), else the body bone at the same place
+    in the chain between two bones with ids (armor models keep their binds at the origin), else its
+    nearest ancestor's."""
+    ids, binds = body[0], body[1]
+    bpar = body[2] if len(body) > 2 else None
+    bpiv = body[3] if len(body) > 3 else None
     bpos = np.array([b[:3, 3] for b in binds])
     bs = bones(d)
+
+    # armor models keep their binds near the origin: then binds say nothing and only ids count
+    pairs = [(b['bind'][:3, 3], binds[ids[b['gid']]][:3, 3]) for b in bs if b['gid'] in ids]
+    real = bool(pairs) and np.median([np.linalg.norm(a - c) for a, c in pairs]) < 0.01
+
+    # pivots (+0x150) hold the place even where binds do not; a part may sit shifted as a whole
+    shift = np.median([b['piv'] - bpiv[ids[b['gid']]] for b in bs if b['gid'] in ids], axis=0) \
+        if bpiv is not None and any(b['gid'] in ids for b in bs) else None
+
+    def by_pivot(b):
+        if shift is None or np.linalg.norm(b['piv']) < 1e-3:
+            return None
+        dist = np.minimum(np.linalg.norm(bpiv - (b['piv'] - shift), axis=1), np.linalg.norm(bpiv - b['piv'], axis=1))
+        k = int(dist.argmin())
+        return k if dist[k] < 0.08 else None
 
     def match(b):
         if b['gid'] in ids:
             return ids[b['gid']]
+        k = by_pivot(b)
+        if k is not None:
+            return k
+        if not real:
+            return None
         if np.linalg.norm(b['bind'][:3, 3]) < 1e-3:  # helper bones at the origin match nothing
             return None
         dist = np.linalg.norm(bpos - b['bind'][:3, 3], axis=1)
@@ -163,10 +189,42 @@ def part_bones(d, body):
                 return int(k)
         return None
 
+    kids = {}
+    for i, b in enumerate(bs):
+        kids.setdefault(b['par'], []).append(i)
+
+    def chain(i):
+        """Body bone for an id-less bone from the chain: the nearest descendant with an id, n steps
+        down, gives the body bone n steps up from its own, if the bone's matched ancestor is above."""
+        if bpar is None:
+            return None
+        anc, a = None, bs[i]['par']
+        while a >= 0 and anc is None:
+            anc = ids.get(bs[a]['gid'])
+            a = bs[a]['par']
+        todo, seen = [(c, 1) for c in kids.get(i, [])], 0
+        while todo and seen < 64:
+            c, n = todo.pop(0)
+            seen += 1
+            if bs[c]['gid'] in ids:
+                k = ids[bs[c]['gid']]
+                for _ in range(n):
+                    k = bpar[k] if k >= 0 else -1
+                if k < 0:
+                    return None
+                up = k
+                while up >= 0 and up != anc:
+                    up = bpar[up]
+                return k if anc is None or up == anc else None
+            todo.extend((g, n + 1) for g in kids.get(c, []))
+        return None
+
     out = []
-    for b in bs:
+    for bi, b in enumerate(bs):
         j, k = b, None
-        while j is not None:
+        if b['gid'] not in ids:
+            k = chain(bi)
+        while j is not None and k is None:
             k = match(j)
             if k is not None:
                 break
