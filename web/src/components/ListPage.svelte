@@ -43,50 +43,57 @@
     }
   }
 
-  // options for the select filters: values that occur, with counts
+  // One test per active filter, so each select can be counted against all the *other* filters.
+  const tests = $derived.by(() => {
+    const out = [];
+    const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length) out.push(['__text', (r) => { const s = ((r.n || '') + ' ' + (r.nd || '')).toLowerCase(); return words.every((w) => s.includes(w)); }]);
+    if (quality.size) out.push(['__quality', (r) => quality.has(r.q)]);
+    for (const c of T.cols) {
+      const want = sel[c.k];
+      if (want === undefined || want === '') continue;
+      if (c.kind === 'src' || c.kind === 'flags') out.push([c.k, (r) => (r[c.k] || '').includes(want)]);
+      else out.push([c.k, (r) => String(r[c.k]) === want]);
+    }
+    for (const c of T.cols) {
+      if (!c.range) continue;
+      const { min, max } = ranges[c.k];
+      if (min === '' && max === '') continue;
+      out.push([c.k + '__range', (r) => r[c.k] != null && (min === '' || r[c.k] >= Number(min)) && (max === '' || r[c.k] <= Number(max))]);
+    }
+    return out;
+  });
+
+  // options for the select filters: values that occur in the rows the other filters leave, with counts
   const options = $derived.by(() => {
     if (!rows) return {};
     const out = {};
     for (const c of T.cols) {
       if (!c.filter || c.kind === 'quality') continue;
+      const others = tests.filter(([k]) => k !== c.k).map(([, f]) => f);
       const counts = new Map();
-      if (c.kind === 'src' || c.kind === 'flags') {
-        const dict = c.kind === 'src' ? SOURCES : CREATURE_FLAGS;
-        for (const r of rows) for (const ch of r[c.k] || '') counts.set(ch, (counts.get(ch) || 0) + 1);
-        out[c.k] = [...counts].map(([v, n]) => ({ v, n, label: L(dict[v]) || v })).sort((a, b) => b.n - a.n);
-        continue;
+      const multi = c.kind === 'src' || c.kind === 'flags';
+      for (const r of rows) {
+        if (!others.every((f) => f(r))) continue;
+        if (multi) { for (const ch of r[c.k] || '') counts.set(ch, (counts.get(ch) || 0) + 1); continue; }
+        const v = r[c.k];
+        if (v != null && v !== '' && v !== false) counts.set(v, (counts.get(v) || 0) + 1);
       }
-      for (const r of rows) { const v = r[c.k]; if (v != null && v !== '' && v !== false) counts.set(v, (counts.get(v) || 0) + 1); }
-      out[c.k] = [...counts].map(([v, n]) => ({ v: String(v), n, label: c.kind === 'bool' ? '✓' : cellText(c, { [c.k]: v }) || String(v) }))
-        .sort((a, b) => a.label.localeCompare(b.label, app.lang));
+      if (multi) {
+        const dict = c.kind === 'src' ? SOURCES : CREATURE_FLAGS;
+        out[c.k] = [...counts].map(([v, n]) => ({ v, n, label: L(dict[v]) || v })).sort((a, b) => b.n - a.n);
+      } else {
+        out[c.k] = [...counts].map(([v, n]) => ({ v: String(v), n, label: c.kind === 'bool' ? '✓' : cellText(c, { [c.k]: v }) || String(v) }))
+          .sort((a, b) => a.label.localeCompare(b.label, app.lang));
+      }
     }
     return out;
   });
 
   const filtered = $derived.by(() => {
     if (!rows) return [];
-    const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const active = T.cols.filter((c) => sel[c.k] !== undefined && sel[c.k] !== '');
-    const rng = T.cols.filter((c) => c.range && (ranges[c.k].min !== '' || ranges[c.k].max !== ''));
-    const out = rows.filter((r) => {
-      if (words.length) {
-        const s = ((r.n || '') + ' ' + (r.nd || '')).toLowerCase();
-        if (!words.every((w) => s.includes(w))) return false;
-      }
-      if (quality.size && !quality.has(r.q)) return false;
-      for (const c of active) {
-        const want = sel[c.k];
-        if (c.kind === 'src' || c.kind === 'flags') { if (!(r[c.k] || '').includes(want)) return false; }
-        else if (String(r[c.k]) !== want) return false;
-      }
-      for (const c of rng) {
-        const v = r[c.k];
-        if (v == null) return false;
-        if (ranges[c.k].min !== '' && v < Number(ranges[c.k].min)) return false;
-        if (ranges[c.k].max !== '' && v > Number(ranges[c.k].max)) return false;
-      }
-      return true;
-    });
+    const fs = tests.map(([, f]) => f);
+    const out = rows.filter((r) => fs.every((f) => f(r)));
     const [k, dir] = sort;
     const col = T.cols.find((c) => c.k === k);
     const numeric = col && (col.kind === 'num' || col.kind === 'money' || col.kind === 'quality');
@@ -134,7 +141,7 @@
 
   <div class="filters card">
     <input class="text" type="search" bind:value={text} oninput={changed} placeholder={t('filter')} />
-    {#each T.cols.filter((c) => c.filter && c.kind !== 'quality') as c}
+    {#each T.cols.filter((c) => c.filter && c.kind !== 'quality' && (options[c.k]?.length > 1 || sel[c.k] !== '' || !rows)) as c}
       <label class="f">
         <span>{L(c)}</span>
         <select bind:value={sel[c.k]} onchange={changed}>
