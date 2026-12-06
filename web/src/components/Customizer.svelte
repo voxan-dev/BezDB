@@ -100,7 +100,14 @@
     copied = true;
     setTimeout(() => (copied = false), 1500);
   }
-  const raceName = (id) => { const r = data.races[id]; return r ? nm(char?.gender === 1 ? r.female : r.male) : '#' + id; };
+  // Humans of the Dominion are called Cassians
+  const CASSIAN = { n: 'Cassian', nd: 'Cassianer' };
+  const raceName = (id) => {
+    const r = data.races[id];
+    if (!r) return '#' + id;
+    if (+id === 1 && char?.faction === 166) return nm(CASSIAN);
+    return nm(char?.gender === 1 ? r.female : r.male);
+  };
   const allowed = (r, g, f) => data.races[r]?.combos.some(([gg, ff]) => gg === g && ff === f);
 </script>
 

@@ -203,7 +203,7 @@ def main():
             continue
         layout = race['componentLayoutIdFemale' if sex else 'componentLayoutIdMale']
         lay = rects.get(layout, [])
-        rows = [r for r in cc if r['raceId'] == race_id and r['gender'] == sex]
+        rows = [r for r in cc if r['raceId'] == race_id and r['gender'] == sex and not r['flags'] & 1]
         body = model(body_path, race, sex)
         if not body:
             continue

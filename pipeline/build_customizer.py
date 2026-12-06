@@ -43,6 +43,8 @@ def main():
     # values per (race, gender, label); rows with raceId 0 apply to every race
     opts = collections.defaultdict(set)
     for r in rows(a.client_json, 'CharacterCustomization'):
+        if r['flags'] & 1:  # NPC-only looks (Dregg, Brother Calidor, red-crystal Granok, ...)
+            continue
         for i in ('00', '01'):
             lab, val = r['characterCustomizationLabelId' + i], r['value' + i]
             if lab and val is not None:

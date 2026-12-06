@@ -25,7 +25,6 @@
   let bodyType = null;        // [index 0-5 = A-F, weight]
 
   const SLOT_ORDER = [24, 25, 26, 27, 28, 39];
-  const HAT_HAIR = new Set([124, 125, 126]);
 
   async function getIndex() {
     if (!index) index = fetch('models/index.json').then((r) => (r.ok ? r.json() : [])).catch(() => []);
@@ -213,8 +212,10 @@
     const chosen = pick(d, sel);
     bodyType = chosen.find((c) => c.e.pose)?.e.pose || null;
     const meshes = new Set(chosen.flatMap((c) => c.e.mesh || []));
-    // a Draken's own horns (body part 96) give way to horns from a model
-    const hideParts = new Set(chosen.some((c) => c.slot === 27 && c.e.m) ? [96] : []);
+    // the body's own ears or horns (body parts 11/12 ears, 96 Draken horns) give way to the
+    // ear/horn model of slot 27, which carries the same body part ids
+    const hideParts = new Set(chosen.filter((c) => c.slot === 27 && c.e.m && d.parts[c.e.m])
+      .flatMap((c) => d.parts[c.e.m].subs.map((x) => x[3]).filter(Boolean)));
     const parts = [d.body, ...chosen.filter((c) => c.e.m && d.parts[c.e.m]).map((c) => d.parts[c.e.m])];
     const geos = await Promise.all(parts.map(getGeo));
     // skin atlas, layer by layer in slot order
@@ -239,7 +240,9 @@
       const g = geos[i];
       const idx = [];
       for (const [start, count, mesh, part] of meta.subs) {
-        if (mesh && !meshes.has(mesh) && !HAT_HAIR.has(mesh)) continue;
+        // Hat_Hair01-03 (124-126) are hair versions for under a hat: mesh 0 is the hair without one
+        // the high bit (0x10000) marks a group's default variant; the low 16 bits are the ModelMesh id
+        if (mesh && !meshes.has(mesh & 0xffff)) continue;
         if (i === 0 && hideParts.has(part)) continue;
         for (let k = start; k < start + count; k++) idx.push(g.idx[k]);
       }
