@@ -236,6 +236,20 @@ def main():
     paths = lookup('player_paths'); classes = lookup('player_classes'); tskills = lookup('tradeskills')
     dtypes = lookup('housing_decor_types'); achg = lookup('achievement_groups')
     lookup('currencies')
+    # zone maps: Jabbithole zone id -> [map folder, west, north, east, south] (world units)
+    zmaps = {int(r['id']): [r['mapasset'].lower(), int(r['bound_west']), int(r['bound_north']), int(r['bound_east']), int(r['bound_south'])]
+             for r in q('select * from zones') if r['mapasset'] and r['bound_west'] not in (None, '')}
+
+    def onmap(d, zone_id, pts):
+        # keep the points inside the zone's bounds (plus a margin) and attach its map
+        m = zmaps.get(int(zone_id)) if zone_id else None
+        if not m or not pts:
+            return
+        _, w, n, e, s = m
+        inside = [p for p in pts if w - 50 <= p[0] <= e + 50 and n - 50 <= p[1] <= s + 50]
+        if inside:
+            d['map'] = m
+            d['mapPts'] = len(inside)
 
     # ---- name registry (refs) ----
     item_gid = {}
@@ -375,6 +389,7 @@ def main():
                     d[key + 'N'] = len(m[cid])
         if cid in coords:
             d['coords'] = coords[cid]
+            onmap(d, r['zone_id'], coords[cid])
         det[cid] = d
     meta['types']['creatures'] = write(ctx, 'creatures', cols, rows, det)
     del cdrops, cvend, coords, det, rows
@@ -439,7 +454,7 @@ def main():
     generic(ctx, meta, 'challenges', 'select * from challenges', ['id', 'n', 'nd', 'zone', 'ctype', 'timed', 'fac'],
             lambda r: [clean(r['zone_id']), clean(r['challenge_type']), r['is_timed'] == 't', faction(r)],
             lambda r, d: d.update(zone=REF('zones', r['zone_id']), rewards=chitems.get(int(r['id']), [])[:60],
-                                  creatures=chcre.get(int(r['id']), [])[:40], coords=chco.get(int(r['id']), [])[:20], dd=ctx.de(r['description'])))
+                                  creatures=chcre.get(int(r['id']), [])[:40], coords=chco.get(int(r['id']), [])[:20], dd=ctx.de(r['description'])) or onmap(d, r['zone_id'], d['coords']))
     # ---- public events ----
     pez = rel('select public_event_id, zone_id from public_event_zones', lambda r: REF('zones', r[1]))
     peo = rel('select public_event_id, text from public_event_objectives', lambda r: {'n': r[1], 'nd': ctx.de(r[1])})
@@ -463,7 +478,7 @@ def main():
             lambda r: [clean(r['player_path_id']), clean(r['real_zone_id']), clean(r['mission_type']), clean(r['xp']), faction(r)],
             lambda r, d: d.update(path=paths.get(int(r['player_path_id'])) if r['player_path_id'] else None, zone=REF('zones', r['real_zone_id']),
                                   episodes=mep.get(int(r['id']), []), creatures=mcr.get(int(r['id']), [])[:40], coords=mco.get(int(r['id']), [])[:40],
-                                  sd=ctx.de(r['summary_text'])))
+                                  sd=ctx.de(r['summary_text'])) or onmap(d, r['real_zone_id'], d['coords']))
     # ---- spells ----
     scr = rel('select spell_id, creature_id from creature_spells', lambda r: REF('creatures', r[1]))
     sit = rel('select spell_id, item_id from item_effects', lambda r: IT(r[1]))

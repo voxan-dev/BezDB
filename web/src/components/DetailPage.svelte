@@ -146,7 +146,7 @@
   const OVERRIDE = { creatures: { drops: { de: 'Beute', en: 'Loot' } } };
   const sections = $derived(d ? SECTIONS.map(([k, l]) => [k, OVERRIDE[type]?.[k] || l]).filter(([k]) => Array.isArray(d[k]) && d[k].length && !(type === 'creatures' && k === 'zones')) : []);
 
-  const RAW_SKIP = new Set(['n', 'nd', 'i', 'id', 'jid', 'fd', 'dd', 'sd', 'fmd', 'coords', 'shots']);
+  const RAW_SKIP = new Set(['n', 'nd', 'i', 'id', 'jid', 'fd', 'dd', 'sd', 'fmd', 'coords', 'shots', 'map', 'mapPts']);
   const raw = $derived(d ? Object.entries(d).filter(([k, v]) => !RAW_SKIP.has(k) && !k.endsWith('N') && (typeof v !== 'object' || v === null)) : []);
   const contractRewards = $derived(extra && d ? extra.filter((r) => r.ctype === d.contract_type) : []);
   const otherName = $derived(d && (app.lang === 'de' ? (d.nd && d.nd !== d.n ? d.n : null) : d.nd && d.nd !== d.n ? d.nd : null));
@@ -199,7 +199,7 @@
           </section>
         {/if}
         {#if d.coords?.length}
-          <section class="card"><h2>{t('locations')}</h2><Coords points={d.coords} /></section>
+          <section class="card"><h2>{t('locations')}</h2><Coords points={d.coords} map={d.map} /></section>
         {/if}
         {#if raw.length}
           <details class="card raw">
