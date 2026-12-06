@@ -15,10 +15,27 @@
   let indexP = null;
   const index = () => (indexP ||= fetch('objects/index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null));
   const texCache = new Map();
+  async function atlas(pieces) {
+    const c = document.createElement('canvas'); c.width = c.height = 1024;
+    const x = c.getContext('2d'); x.fillStyle = '#808080'; x.fillRect(0, 0, 1024, 1024);
+    const imgs = await Promise.all(pieces.map(([, , , , t]) => fetch(`objects/tex/${t}.tex`).then((r) => r.arrayBuffer()).then(decodeTex).catch(() => null)));
+    pieces.forEach(([px, py, w, h, , decal], i) => {
+      const t = imgs[i];
+      if (!t) return;
+      const d = new Uint8ClampedArray(t.data);
+      if (!decal) for (let k = 3; k < d.length; k += 4) d[k] = 255;
+      const pc = document.createElement('canvas'); pc.width = t.width; pc.height = t.height;
+      pc.getContext('2d').putImageData(new ImageData(d, t.width, t.height), 0, 0);
+      x.drawImage(pc, px, py, w, h);
+    });
+    return { width: 1024, height: 1024, data: x.getImageData(0, 0, 1024, 1024).data };
+  }
   function texture(name) {
-    if (!texCache.has(name)) {
-      texCache.set(name, fetch(`objects/tex/${name}.tex`).then((r) => r.arrayBuffer()).then((b) => {
-        const t = decodeTex(b);
+    const key = JSON.stringify(name);
+    if (!texCache.has(key)) {
+      // a list of pieces (hoverboards: [x, y, w, h, texture, decal]) is put together here
+      const pieces = Array.isArray(name);
+      texCache.set(key, (pieces ? atlas(name) : fetch(`objects/tex/${name}.tex`).then((r) => r.arrayBuffer()).then(decodeTex)).then((t) => {
         const px = new Uint8ClampedArray(t.data);
         for (let i = 3; i < px.length; i += 4) px[i] = 255; // alpha holds material data, not opacity
         const tx = new THREE.DataTexture(px, t.width, t.height, THREE.RGBAFormat);
@@ -28,7 +45,7 @@
         return tx;
       }).catch(() => null));
     }
-    return texCache.get(name);
+    return texCache.get(key);
   }
 
   async function load() {

@@ -103,7 +103,8 @@ setzt daraus pro Charakter einen Haut-Atlas zusammen (Regionen aus `ComponentReg
   (dataBits00 Creature2, dataBits04 Hoverboard-ItemDisplay). Alle 340 aus dem Client stehen in `objects/mountitems.json`
   (Seite „Alle Reittiere (3D)“).
 - Doppelseitige Modelle wiederholen jedes Dreieck mit umgekehrter Richtung; die Ansicht behält eins (sonst Normalen 0 = schwarz).
-- Offen: Hoverboard-Farben stehen in Regionen-Texturen (wie beim Charakter-Atlas), noch nicht umgesetzt.
+- Hoverboard-Farben stehen in Regionen-Texturen (`<name>.Hoverboard_<Region>.tex`, Layout 13); `m/*.json` listet die Teile,
+  die Ansicht setzt den Atlas zusammen.
 - **M3:** Indexgröße steht bei Geometrie +0x6c (2 oder 4, große Modelle haben u32-Indizes). Materialien sind
   0x30 Bytes mit Zahl/Offset von 0x128-Byte-Beschreibungen, die mit Farb- und Normal-Texturindex beginnen.
   Mesh-Varianten bilden Familien nach `ModelMesh.EnumName` (Mesh_Character01–…, Armor_Item01–…): ist eine

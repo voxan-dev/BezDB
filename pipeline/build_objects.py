@@ -213,6 +213,28 @@ def main():
     index_out = {k: {} for k in want}
     done, failed, texdone = {}, 0, {}
 
+    # hoverboard colours are cut into regions (<name>.Hoverboard_<Region>.tex) placed by
+    # ComponentRegionRect layout 13 (the viewer puts the pieces together)
+    board_rects = [(r['regionId'], r['rectMinX'], r['rectMinY'], r['rectLimX'], r['rectLimY'])
+                   for r in table(db, 'ComponentRegionRect') if r['componentLayoutId'] == 13]
+    board_names = {28: 'Main', 29: 'Front', 30: 'Back', 31: 'Sides', 10: 'Base', 11: 'DecalLrg', 12: 'DecalSml', 13: 'Trim'}
+
+    def board_atlas(path, h):
+        """[[x, y, w, h, texture, decal], ...]: the browser puts the pieces together."""
+        stem, pieces = path[:-4], []
+        for rid, x0, y0, x1, y1 in sorted(board_rects, key=lambda r: r[0] in (11, 12)):
+            p = f'{stem}.Hoverboard_{board_names.get(rid, "")}.tex'
+            b = read(p)
+            if not b or b[:3] != b'XFG':
+                continue
+            th = hashlib.sha1(p.lower().encode()).hexdigest()[:12]
+            dest = os.path.join(out, 'tex', th + '.tex')
+            if not os.path.exists(dest):
+                with open(dest, 'wb') as fh:
+                    fh.write(b)
+            pieces.append([x0, y0, x1 - x0, y1 - y0, th, int(rid in (11, 12))])
+        return pieces or None
+
     def tex_file(path):
         if path in texdone:
             return texdone[path]
@@ -220,6 +242,9 @@ def main():
         dest = os.path.join(out, 'tex', h + '.tex')
         if not os.path.exists(dest):
             b = read(path)
+            if not b and 'hoverboard' in path.lower():
+                texdone[path] = board_atlas(path, h)
+                return texdone[path]
             if not b or b[:3] != b'XFG':
                 texdone[path] = None
                 return None
