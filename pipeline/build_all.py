@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Run the whole data pipeline: client archives + Jabbithole dump -> web/public/{data,icons}.
+
+python3 pipeline/build_all.py \\
+    --client "<WildStar>/Patch" \\
+    --jabbithole jabbithole-data-reloaded-users-free.sql \\
+    --bezgelor <bezgelor checkout> \\
+    --work <scratch dir> \\
+    --out web/public
+
+Uses bezgelor's tools/archive/unpack.py and tools/tbl_extractor/tbl_extractor.py for the client
+archives and tables. Steps whose output already exists are skipped; pass --fresh to redo all.
+Needs Python 3.8+, numpy and Pillow (for the icons).
+"""
+import argparse, os, shutil, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def run(*cmd):
+    print('>', ' '.join(str(c) for c in cmd), flush=True)
+    subprocess.run([str(c) for c in cmd], check=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--client', required=True, help='the WildStar Patch folder (ClientData.index, ClientDataEN/DE.index)')
+    ap.add_argument('--jabbithole', required=True, help='Jabbithole PostgreSQL dump (.sql)')
+    ap.add_argument('--bezgelor', required=True, help='a bezgelor checkout, for its archive and table tools')
+    ap.add_argument('--work', required=True, help='scratch folder for unpacked client files (several hundred MB)')
+    ap.add_argument('--out', required=True, help='where data/ and icons/ go, normally web/public')
+    ap.add_argument('--fresh', action='store_true')
+    a = ap.parse_args()
+    py = sys.executable
+    unpack = os.path.join(a.bezgelor, 'tools', 'archive', 'unpack.py')
+    tbl = os.path.join(a.bezgelor, 'tools', 'tbl_extractor', 'tbl_extractor.py')
+    w = a.work
+    os.makedirs(w, exist_ok=True)
+    if a.fresh:
+        for d in ('client', 'DB-json', 'lang'):
+            shutil.rmtree(os.path.join(w, d), ignore_errors=True)
+    idx = lambda n: os.path.join(a.client, n + '.index')
+
+    if not os.path.isdir(os.path.join(w, 'client', 'DB')):
+        run(py, '-I', unpack, 'extract', idx('ClientData'), 'DB/*.tbl', os.path.join(w, 'client', 'DB'), '--flat')
+        run(py, '-I', unpack, 'extract', idx('ClientData'), 'UI/Icon/**', os.path.join(w, 'client'))
+        run(py, '-I', unpack, 'extract', idx('ClientData'), 'UI/Assets/Docs/Sprites/*.xml', os.path.join(w, 'client'))
+    if not os.path.isdir(os.path.join(w, 'lang')):
+        run(py, '-I', unpack, 'extract', idx('ClientDataEN'), 'en-US.bin', os.path.join(w, 'lang'), '--flat')
+        run(py, '-I', unpack, 'extract', idx('ClientDataDE'), 'de-DE.bin', os.path.join(w, 'lang'), '--flat')
+    if not os.path.isdir(os.path.join(w, 'DB-json')):
+        run(py, '-I', tbl, '--batch', os.path.join(w, 'client', 'DB'), os.path.join(w, 'DB-json'))
+    jh = os.path.join(w, 'jabbithole.sqlite')
+    if a.fresh or not os.path.exists(jh):
+        run(py, os.path.join(HERE, 'dump2sqlite.py'), a.jabbithole, jh)
+
+    data = os.path.join(a.out, 'data')
+    shutil.rmtree(data, ignore_errors=True)
+    en, de = os.path.join(w, 'lang', 'en-US.bin'), os.path.join(w, 'lang', 'de-DE.bin')
+    run(py, os.path.join(HERE, 'build_data.py'), '--jh', jh, '--en', en, '--de', de, '--client-json', os.path.join(w, 'DB-json'), '--out', data)
+    run(py, os.path.join(HERE, 'build_customizer.py'), '--client-json', os.path.join(w, 'DB-json'), '--en', en, '--de', de,
+        '--out', os.path.join(data, 'customizer.json'))
+    run(py, os.path.join(HERE, 'build_icons.py'), '--client', os.path.join(w, 'client'), '--icons', os.path.join(a.out, 'icons.json'),
+        '--out', os.path.join(a.out, 'icons'))
+    print('done:', data)
+
+
+if __name__ == '__main__':
+    main()
