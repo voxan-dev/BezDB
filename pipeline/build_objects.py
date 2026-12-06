@@ -141,6 +141,19 @@ def main():
             want['decor'][int(jid)] = (h['asset'], {}, [])
     disp = {r['ID']: r for r in table(db, 'ItemDisplay')}
     items = {r['ID']: r for r in table(db, 'Item2')}
+    color_sets = {r['ID']: r for r in table(db, 'ItemColorSet')}
+    ramps = {r['ID']: r for r in table(db, 'DyeColorRamp')}
+
+    def board_over(d):
+        """Hoverboard display: colour pieces, dye map and the colour set's three armor-ramp rows."""
+        if not d['skinColorMap']:
+            return {}
+        o = {'*': d['skinColorMap']}
+        cs = color_sets.get(d.get('itemColorSetId'))
+        if cs and d.get('skinDyeMap'):
+            o['dye'] = d['skinDyeMap']
+            o['ramps'] = [ramps[cs['dyeColorRampId%02d' % k]]['rampIndex'] if ramps.get(cs['dyeColorRampId%02d' % k]) else -1 for k in range(3)]
+        return o
 
     # items without their own display (most weapons): ItemDisplaySourceEntry by itemSourceId,
     # item2TypeId and level range
@@ -171,7 +184,7 @@ def main():
     for jid, did in jh.execute("select id, game_preview_hoverboard_item_id from mounts where is_hoverboard = 't'"):
         d = disp.get(int(did or 0))
         if d and d['objectModel']:
-            want['mounts'][int(jid)] = (d['objectModel'], {'*': d['skinColorMap']} if d['skinColorMap'] else {}, [])
+            want['mounts'][int(jid)] = (d['objectModel'], board_over(d), [])
     # mount items: ItemSpecial.spell4IdOnActivate -> effect 125 (unlock mount, dataBits00 = mount spell)
     # -> effect 36 (summon mount: dataBits00 Creature2, dataBits04 hoverboard ItemDisplay)
     effects = {}
@@ -182,7 +195,7 @@ def main():
     def board(did):
         d = disp.get(int(did or 0))
         if d and d['objectModel']:
-            return d['objectModel'], {'*': d['skinColorMap']} if d['skinColorMap'] else {}, []
+            return d['objectModel'], board_over(d), []
         return None
 
     def mount_item(gid):
@@ -219,20 +232,26 @@ def main():
                    for r in table(db, 'ComponentRegionRect') if r['componentLayoutId'] == 13]
     board_names = {28: 'Main', 29: 'Front', 30: 'Back', 31: 'Sides', 10: 'Base', 11: 'DecalLrg', 12: 'DecalSml', 13: 'Trim'}
 
-    def board_atlas(path, h):
-        """[[x, y, w, h, texture, decal], ...]: the browser puts the pieces together."""
+    def copy_tex(p):
+        b = read(p)
+        if not b or b[:3] != b'XFG':
+            return None
+        th = hashlib.sha1(p.lower().encode()).hexdigest()[:12]
+        dest = os.path.join(out, 'tex', th + '.tex')
+        if not os.path.exists(dest):
+            with open(dest, 'wb') as fh:
+                fh.write(b)
+        return th
+
+    def board_atlas(path, dye=None):
+        """[[x, y, w, h, texture, decal, dye texture], ...]: the browser puts the pieces together."""
         stem, pieces = path[:-4], []
         for rid, x0, y0, x1, y1 in sorted(board_rects, key=lambda r: r[0] in (11, 12)):
-            p = f'{stem}.Hoverboard_{board_names.get(rid, "")}.tex'
-            b = read(p)
-            if not b or b[:3] != b'XFG':
+            th = copy_tex(f'{stem}.Hoverboard_{board_names.get(rid, "")}.tex')
+            if not th:
                 continue
-            th = hashlib.sha1(p.lower().encode()).hexdigest()[:12]
-            dest = os.path.join(out, 'tex', th + '.tex')
-            if not os.path.exists(dest):
-                with open(dest, 'wb') as fh:
-                    fh.write(b)
-            pieces.append([x0, y0, x1 - x0, y1 - y0, th, int(rid in (11, 12))])
+            dh = copy_tex(f'{dye[:-4]}.Hoverboard_{board_names.get(rid, "")}.tex') if dye else None
+            pieces.append([x0, y0, x1 - x0, y1 - y0, th, int(rid in (11, 12)), dh])
         return pieces or None
 
     def tex_file(path):
@@ -242,9 +261,6 @@ def main():
         dest = os.path.join(out, 'tex', h + '.tex')
         if not os.path.exists(dest):
             b = read(path)
-            if not b and 'hoverboard' in path.lower():
-                texdone[path] = board_atlas(path, h)
-                return texdone[path]
             if not b or b[:3] != b'XFG':
                 texdone[path] = None
                 return None
@@ -255,7 +271,7 @@ def main():
 
     for kind, objs in want.items():
         for jid, (path, over, meshes) in objs.items():
-            key = hashlib.sha1(json.dumps([path.lower(), sorted(over.items(), key=str), meshes]).encode()).hexdigest()[:12]
+            key = hashlib.sha1(json.dumps([path.lower(), sorted(over.items(), key=str), meshes], default=str).encode()).hexdigest()[:12]
             if key not in done:
                 done[key] = False
                 data = read(path)
@@ -276,12 +292,18 @@ def main():
                         tex = []
                         for ci in cols:
                             if ci is None:
-                                # no colour texture of its own: a hoverboard's display colour
-                                tex.append(tex_file(over['*']) if over.get('*') else None)
+                                # no colour texture of its own: a hoverboard's display colour (pieces + dye)
+                                pcs = board_atlas(over['*'], over.get('dye')) if over.get('*') else None
+                                tex.append({'p': pcs, 'r': over.get('ramps')} if pcs else None)
                                 continue
                             slot, _, p = texs[ci]
                             # '*': the display's colour replaces every replaceable colour texture
                             o = over.get(slot) or (over.get('*') if slot != 0xffff else None)
+                            if o and o == over.get('*') and not read(o):
+                                # hoverboard colour: kept in region pieces (+ dye)
+                                pcs = board_atlas(o, over.get('dye'))
+                                tex.append({'p': pcs, 'r': over.get('ramps')} if pcs else None)
+                                continue
                             tex.append(tex_file(o or p) if o or p else None)
                         if subs:
                             write_geo(os.path.join(out, 'geo', key + '.bin'), pos, uv, idx)
@@ -294,6 +316,10 @@ def main():
                     failed += 1
             if done[key]:
                 index_out[kind][jid] = key
+    b = read('Art/Dev/DyeColor_Armor_Ramp.tex')
+    if b:
+        with open(os.path.join(out, 'tex', 'dyeramp-armor.tex'), 'wb') as fh:
+            fh.write(b)
     archive.close()
     with open(os.path.join(out, 'index.json'), 'w') as fh:
         json.dump(index_out, fh, separators=(',', ':'))

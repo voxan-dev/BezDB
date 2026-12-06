@@ -15,15 +15,39 @@
   let indexP = null;
   const index = () => (indexP ||= fetch('objects/index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null));
   const texCache = new Map();
-  async function atlas(pieces) {
+  const decodeUrl = (t) => fetch(`objects/tex/${t}.tex`).then((r) => r.arrayBuffer()).then(decodeTex).catch(() => null);
+  // hoverboards: pieces [x, y, w, h, colour, decal, dye] on a 1024 atlas; the dye map's value band picks one of
+  // the colour set's three armor-ramp rows (r), sampled at the pixel's brightness
+  async function atlas({ p: pieces, r: rows }) {
     const c = document.createElement('canvas'); c.width = c.height = 1024;
     const x = c.getContext('2d'); x.fillStyle = '#808080'; x.fillRect(0, 0, 1024, 1024);
-    const imgs = await Promise.all(pieces.map(([, , , , t]) => fetch(`objects/tex/${t}.tex`).then((r) => r.arrayBuffer()).then(decodeTex).catch(() => null)));
+    const [ramp, ...imgs] = await Promise.all([rows ? decodeUrl('dyeramp-armor') : null,
+      ...pieces.flatMap(([, , , , t, , dy]) => [decodeUrl(t), rows && dy ? decodeUrl(dy) : null])]);
+    const fit = (m, w, h) => {
+      const mc = document.createElement('canvas'); mc.width = m.width; mc.height = m.height;
+      mc.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.data), m.width, m.height), 0, 0);
+      const sc = document.createElement('canvas'); sc.width = w; sc.height = h;
+      const sx = sc.getContext('2d'); sx.drawImage(mc, 0, 0, w, h);
+      return sx.getImageData(0, 0, w, h).data;
+    };
     pieces.forEach(([px, py, w, h, , decal], i) => {
-      const t = imgs[i];
+      const t = imgs[2 * i], dye = imgs[2 * i + 1];
       if (!t) return;
       const d = new Uint8ClampedArray(t.data);
       if (!decal) for (let k = 3; k < d.length; k += 4) d[k] = 255;
+      if (dye && ramp) {
+        const dw = fit(dye, t.width, t.height), rw = ramp.width - 1, rd = ramp.data;
+        for (let k = 0; k < d.length; k += 4) {
+          const l = Math.round(((0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2]) / 255) * rw);
+          // one 8-bit channel: the value band picks the dye channel (about 32, 136, 200)
+          const v = dw[k];
+          if (v < 16) continue;
+          const row = rows[v < 88 ? 0 : v < 168 ? 1 : 2];
+          if (row < 0 || row >= ramp.height) continue;
+          const o = (row * ramp.width + l) * 4;
+          d[k] = rd[o]; d[k + 1] = rd[o + 1]; d[k + 2] = rd[o + 2];
+        }
+      }
       const pc = document.createElement('canvas'); pc.width = t.width; pc.height = t.height;
       pc.getContext('2d').putImageData(new ImageData(d, t.width, t.height), 0, 0);
       x.drawImage(pc, px, py, w, h);
@@ -33,8 +57,8 @@
   function texture(name) {
     const key = JSON.stringify(name);
     if (!texCache.has(key)) {
-      // a list of pieces (hoverboards: [x, y, w, h, texture, decal]) is put together here
-      const pieces = Array.isArray(name);
+      // hoverboard pieces ({p, r}) are put together here
+      const pieces = typeof name === 'object';
       texCache.set(key, (pieces ? atlas(name) : fetch(`objects/tex/${name}.tex`).then((r) => r.arrayBuffer()).then(decodeTex)).then((t) => {
         const px = new Uint8ClampedArray(t.data);
         for (let i = 3; i < px.length; i += 4) px[i] = 255; // alpha holds material data, not opacity
@@ -68,7 +92,9 @@
     for (let i = 0; i < pos.length; i++) pos[i] = p16[i] * meta.scale;
     const maps = await Promise.all(meta.tex.map((t) => (t ? texture(t) : null)));
     if (my !== token) return;
-    const mats = maps.map((m) => new THREE.MeshStandardMaterial({ map: m, color: m ? 0xffffff : 0x8a8580, roughness: 0.7, metalness: 0.05, side: THREE.DoubleSide }));
+    // a material without a colour texture is mostly glass or a shield (Orbitron ball): drawn see-through
+    const mats = maps.map((m) => new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.7, metalness: 0.05, side: THREE.DoubleSide }
+      : { color: 0xbfe9ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
     if (!mats.length) mats.push(new THREE.MeshStandardMaterial({ color: 0x8a8580 }));
     const idx2 = [], geo = new THREE.BufferGeometry();
     // double-sided props repeat each triangle with the opposite winding: their normals would cancel
