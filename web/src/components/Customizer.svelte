@@ -15,6 +15,15 @@
   let code = $state('');
   let copied = $state(false);
   let raw = $state(null);
+  let face = $state({});         // face slider values by CustomizationParameter id (preview only)
+
+  // one control per slider parameter (several bones can share one, e.g. left and right eye)
+  const faceParams = $derived.by(() => {
+    const seen = new Map();
+    for (const s of (data && key ? data.sliders[key] : null) || []) if (s.pid != null && !seen.has(s.pid)) seen.set(s.pid, s.param);
+    return [...seen.entries()];
+  });
+  $effect(() => { key; face = {}; });
 
   const ERR = {
     base64: { de: 'Das ist kein gültiger Code (Base64).', en: 'Not a valid code (base64).' },
@@ -152,7 +161,7 @@
 
       <section class="card preview">
         <h2>{de ? 'Vorschau' : 'Preview'}</h2>
-        {#await preview}<p class="muted">{t('loading')}</p>{:then mod}{@const P = mod.default}<P race={char.race} gender={char.gender} labels={char.labels} />{/await}
+        {#await preview}<p class="muted">{t('loading')}</p>{:then mod}{@const P = mod.default}<P race={char.race} gender={char.gender} labels={char.labels} {face} />{/await}
       </section>
 
       <section class="card opts">
@@ -168,6 +177,20 @@
             <span class="val">{idx + 1} / {vals.length}</span>
           </div>
         {/each}
+        {#if faceParams.length}
+          <h2 class="sub">{de ? 'Gesichtsregler' : 'Face sliders'} <span class="tag">{de ? 'nur Vorschau' : 'preview only'}</span></h2>
+          <p class="muted small">{de ? 'Die Regler formen nur die Vorschau. In den Code kommen sie noch nicht, weil das Format der Gesichtswerte im Code noch nicht geprüft ist.' : 'These sliders only shape the preview. They are not written to the code yet, because the format of face values in the code is not verified.'}</p>
+          {#each faceParams as [pid, param]}
+            <div class="opt">
+              <span class="lab">{param ? nm(param) : `#${pid}`}</span>
+              <span></span>
+              <input type="range" min="-1" max="1" step="0.02" value={face[pid] || 0} oninput={(e) => (face = { ...face, [pid]: +e.currentTarget.value })} />
+              <span></span>
+              <span class="val">{Math.round((face[pid] || 0) * 100)}</span>
+            </div>
+          {/each}
+          <button class="btn small-btn" onclick={() => (face = {})}>{de ? 'Gesicht zurücksetzen' : 'Reset face'}</button>
+        {/if}
         {#if char.sliders.length}
           <p class="muted small">{de ? `${char.sliders.length} Gesichtsregler im Code (werden übernommen).` : `${char.sliders.length} face sliders in the code (kept as they are).`}</p>
         {/if}
@@ -190,6 +213,9 @@
   .grid { display: grid; grid-template-columns: 320px minmax(0, 1fr) 400px; gap: 1.2rem; align-items: start; }
   .col { display: grid; gap: 1.2rem; }
   .preview { position: sticky; top: 1rem; }
+  h2.sub { margin-top: 1.4rem; display: flex; align-items: center; gap: .5rem; }
+  .tag { text-transform: none; letter-spacing: 0; font-size: .72rem; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: 999px; padding: .05rem .5rem; }
+  .small-btn { margin-top: .6rem; font-size: .82rem; }
   .seg { display: flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; margin-bottom: .7rem; }
   .seg button { flex: 1; border: 0; background: none; color: var(--text-2); padding: .5rem; border-radius: 9px; cursor: pointer; }
   .seg button.on { background: var(--violet); color: #120b2b; font-weight: 600; }

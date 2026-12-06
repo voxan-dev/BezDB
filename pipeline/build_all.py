@@ -49,6 +49,7 @@ def main():
         run(py, '-I', unpack, 'extract', idx('ClientData'), 'UI/Maps/**', os.path.join(w, 'client'))
     if not os.path.isdir(os.path.join(w, 'client', 'Art', 'Character')):
         run(py, '-I', unpack, 'extract', idx('ClientData'), 'Art/Character/**', os.path.join(w, 'client'))
+        run(py, '-I', unpack, 'extract', idx('ClientData'), 'Art/Dev/DyeColor_*_Ramp.tex', os.path.join(w, 'client'))
     if not os.path.isdir(os.path.join(w, 'lang')):
         run(py, '-I', unpack, 'extract', idx('ClientDataEN'), 'en-US.bin', os.path.join(w, 'lang'), '--flat')
         run(py, '-I', unpack, 'extract', idx('ClientDataDE'), 'de-DE.bin', os.path.join(w, 'lang'), '--flat')

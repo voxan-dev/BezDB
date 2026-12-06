@@ -76,8 +76,16 @@ der Struktur abgeleitet, aber noch nicht an einem echten Code mit Reglern geprü
 (Positionen, UV, Indizes, Mesh-Gruppen) und schreibt sie nach `models/geo/`. Die Hauttexturen bleiben im
 Client-Format (`models/tex/*.tex`) und werden im Browser von `web/src/lib/wstex.js` entpackt. Der Browser
 setzt daraus pro Charakter einen Haut-Atlas zusammen (Regionen aus `ComponentRegionRect`, Masken aus
-`skinMaskMap`) und zeigt Körper, Gesicht, Haare und Hörner mit three.js. Noch nicht umgesetzt: Färbung über
-Farbverläufe (`itemColorSetId`, betrifft z. B. Hautfarben der Mordesh), Körperbau und Gesichtsregler.
+`skinMaskMap`) und zeigt Körper, Gesicht, Haare und Hörner mit three.js.
+
+- **Färbung:** `itemColorSetId` → `ItemColorSet.dyeColorRampId00` → `DyeColorRamp.rampIndex` wählt eine Zeile aus
+  `Art/Dev/DyeColor_Skin_Ramp.tex`; die `skinDyeMap` sagt, wie stark sie die Farbe ersetzt.
+- **Skelett und Pose:** `pipeline/m3skel.py` liest Knochen, Animationsspuren und Sequenzen. Die Vorschau zeigt
+  die Steh-Pose (Sequenz 150) per CPU-Skinning, umschaltbar auf die Grundpose (210).
+- **Körperbau:** `ModelPose` Default_BodyType_A–F mit `modelPoseBlend`; die Werte stehen in den Körperbau-Spuren
+  der Knochen (Zeiten 1000–2667, neutral 50000).
+- **Gesichtsregler:** `CustomizationParameterMap`/`CustomizationParameter` (Knochen, Skalierung/Drehung/Position).
+  Nur Vorschau: Stärken sind geschätzt, und das Format der Reglerwerte im Charakter-Code ist noch ungeprüft.
 
 ## Rechtliches
 

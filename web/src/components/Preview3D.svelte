@@ -8,7 +8,7 @@
   import { decodeTex } from '../lib/wstex.js';
   import { app } from '../lib/state.svelte.js';
 
-  let { race, gender, labels } = $props();
+  let { race, gender, labels, face = {} } = $props();
   const de = $derived(app.lang === 'de');
 
   let host = $state();
@@ -20,6 +20,9 @@
   let index = null;
   let bodyBox = null, headBox = null;
   let token = 0;
+  let stand = $state(true);   // in-game stand pose, else the model's base pose
+  let current = [];           // [{meta, g, geo, body}] of the shown model
+  let bodyType = null;        // [index 0-5 = A-F, weight]
 
   const SLOT_ORDER = [24, 25, 26, 27, 28, 39];
   const HAT_HAIR = new Set([124, 125, 126]);
@@ -47,7 +50,11 @@
         const idx = new Uint32Array(buf, off + nv * 8, ni);
         const pos = new Float32Array(nv * 3);
         for (let i = 0; i < pos.length; i++) pos[i] = p16[i] * meta.scale;
-        return { pos, uv, idx };
+        // per vertex 4 bone numbers, then 4 weights (0-255)
+        const sOff = off + nv * 8 + ni * 4;
+        const skin = meta.skin && buf.byteLength >= sOff + nv * 8
+          ? { b: new Uint8Array(buf, sOff, nv * 4), w: new Uint8Array(buf, sOff + nv * 4, nv * 4) } : null;
+        return { pos, uv, idx, skin };
       }));
     }
     return geoCache.get(meta.file);
@@ -60,10 +67,11 @@
   }
   // a layer piece: colour from one texture, opacity from its mask (or opaque without one)
   const pieceCache = new Map();
-  function getPiece(texName, maskName) {
-    const key = texName + '|' + (maskName || '');
+  function getPiece(texName, maskName, dyeName, ramp) {
+    const key = [texName, maskName, dyeName, ramp].join('|');
     if (!pieceCache.has(key)) {
-      pieceCache.set(key, Promise.all([getTex(texName), maskName ? getTex(maskName) : null]).then(([t, m]) => {
+      pieceCache.set(key, Promise.all([getTex(texName), maskName ? getTex(maskName) : null, dyeName ? getTex(dyeName) : null,
+        dyeName ? getTex('dyeramp-skin') : null]).then(([t, m, dye, rampTex]) => {
         if (!t) return null;
         const c = document.createElement('canvas');
         c.width = t.width; c.height = t.height;
@@ -80,11 +88,104 @@
           }
         }
         for (let i = 3; i < px.length; i += 4) px[i] = alpha ? alpha[i - 3] : 255;
+        // dye: the dye map's weight blends towards the ramp row's shade at the pixel's brightness
+        if (dye && rampTex && dye.width === t.width && dye.height === t.height && ramp < rampTex.height) {
+          const row = ramp * rampTex.width * 4, rw = rampTex.width - 1, rd = rampTex.data;
+          for (let i = 0; i < px.length; i += 4) {
+            const w = dye.data[i] / 255;
+            if (!w) continue;
+            const l = Math.round(((0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) / 255) * rw) * 4 + row;
+            px[i] += (rd[l] - px[i]) * w; px[i + 1] += (rd[l + 1] - px[i + 1]) * w; px[i + 2] += (rd[l + 2] - px[i + 2]) * w;
+          }
+        }
         c.getContext('2d').putImageData(new ImageData(px, t.width, t.height), 0, 0);
         return c;
       }));
     }
     return pieceCache.get(key);
+  }
+
+  // ---- skeleton: bone matrices of a pose, body type and face sliders ----
+  // local pose per bone: column-major 3x4 then own scale (scale does not pass to children)
+  function boneWorld(skel, key, bt) {
+    const M = [], G = [];
+    const L = new THREE.Matrix4(), sv = new THREE.Vector3();
+    for (let i = 0; i < skel.length; i++) {
+      const b = skel[i], a = b[key];
+      const t = [a[9], a[10], a[11]], s = [a[12], a[13], a[14]];
+      const f = bt && b.bt ? b.bt[bt[0]] : null;
+      if (f) for (let k = 0; k < 3; k++) { s[k] *= 1 + (f[k] - 1) * bt[1]; t[k] += f[3 + k] * bt[1]; }
+      L.set(a[0], a[3], a[6], t[0], a[1], a[4], a[7], t[1], a[2], a[5], a[8], t[2], 0, 0, 0, 1);
+      M[i] = b.p >= 0 ? M[b.p].clone().multiply(L) : L.clone();
+      G[i] = M[i].clone().scale(sv.set(s[0], s[1], s[2]));
+    }
+    return G;
+  }
+  const restInv = new WeakMap();
+  function bodySkin(body) {
+    if (!restInv.has(body)) restInv.set(body, boneWorld(body.skel, 'd', null).map((m) => m.clone().invert()));
+    const inv = restInv.get(body);
+    // the vertices sit in the bind pose; a root offset of the poses (bone 0's o) is taken out again
+    const o = body.skel[0].o;
+    const to = o ? new THREE.Matrix4().makeTranslation(o[0], o[1], o[2]) : null;
+    const back = o ? new THREE.Matrix4().makeTranslation(-o[0], -o[1], -o[2]) : null;
+    return boneWorld(body.skel, stand ? 's' : 'd', bodyType).map((m, i) => {
+      m.multiply(inv[i]);
+      return o ? back.clone().multiply(m).multiply(to) : m;
+    });
+  }
+  // face slider of a part bone, in the bone's own axes around its pivot (strengths are a guess)
+  function sliderMat(bone, list) {
+    const sc = new THREE.Vector3(1, 1, 1), rot = new THREE.Euler(), mv = new THREE.Vector3();
+    let any = false;
+    for (const [id, kind, axis, factor, pid] of list) {
+      if (id !== bone[1]) continue;
+      const v = (+face?.[pid] || 0) * factor;
+      if (!v) continue;
+      any = true;
+      const ax = 'xyz'[axis];
+      if (kind === 's') sc[ax] *= 1 + 0.3 * v;
+      else if (kind === 'r') rot[ax] += THREE.MathUtils.degToRad(20) * v;
+      else mv[ax] += 0.02 * v;
+    }
+    if (!any) return null;
+    const [, , px, py, pz, ...e] = bone;
+    const A = new THREE.Matrix4().set(e[0], e[3], e[6], 0, e[1], e[4], e[7], 0, e[2], e[5], e[8], 0, 0, 0, 0, 1);
+    const S = new THREE.Matrix4().compose(mv, new THREE.Quaternion().setFromEuler(rot), sc);
+    return new THREE.Matrix4().makeTranslation(px, py, pz).multiply(A).multiply(S)
+      .multiply(A.clone().transpose()).multiply(new THREE.Matrix4().makeTranslation(-px, -py, -pz));
+  }
+  function applyPose() {
+    const d = doc;
+    if (!d || !current.length || !d.body.skel) return;
+    const B = bodySkin(d.body);
+    const v = new THREE.Vector3(), acc = new THREE.Vector3();
+    for (const c of current) {
+      const { g, meta, geo } = c;
+      if (!g.skin) continue;
+      const mats = c.body ? B : meta.bones.map((bn) => {
+        const sm = sliderMat(bn, d.sliders || []);
+        return sm ? B[bn[0]].clone().multiply(sm) : B[bn[0]];
+      });
+      const out = geo.attributes.position.array, src = g.pos, sb = g.skin.b, sw = g.skin.w;
+      for (let i = 0, n = src.length / 3; i < n; i++) {
+        acc.set(0, 0, 0);
+        let wsum = 0;
+        for (let k = 0; k < 4; k++) {
+          const w = sw[i * 4 + k];
+          if (!w) continue;
+          const m = mats[sb[i * 4 + k]];
+          if (!m) continue;
+          v.set(src[i * 3], src[i * 3 + 1], src[i * 3 + 2]).applyMatrix4(m);
+          acc.addScaledVector(v, w); wsum += w;
+        }
+        if (wsum) acc.multiplyScalar(1 / wsum); else acc.set(src[i * 3], src[i * 3 + 1], src[i * 3 + 2]);
+        out[i * 3] = acc.x; out[i * 3 + 1] = acc.y; out[i * 3 + 2] = acc.z;
+      }
+      geo.attributes.position.needsUpdate = true;
+      geo.computeVertexNormals();
+      geo.computeBoundingBox(); geo.computeBoundingSphere();
+    }
   }
 
   function pick(d, sel) {
@@ -110,6 +211,7 @@
     const sel = {};
     for (const [k, v] of Object.entries(labels || {})) sel[+k] = v;
     const chosen = pick(d, sel);
+    bodyType = chosen.find((c) => c.e.pose)?.e.pose || null;
     const meshes = new Set(chosen.flatMap((c) => c.e.mesh || []));
     // a Draken's own horns (body part 96) give way to horns from a model
     const hideParts = new Set(chosen.some((c) => c.slot === 27 && c.e.m) ? [96] : []);
@@ -122,7 +224,7 @@
     // a layer with a mask only touches the regions its mask covers
     const imgs = await Promise.all(layers.map((c) => Promise.all(Object.entries(c.e.tex)
       .filter(([reg]) => !c.e.mask || c.e.mask[reg])
-      .map(async ([reg, name]) => [reg, await getPiece(name, c.e.mask?.[reg])]))));
+      .map(async ([reg, name]) => [reg, await getPiece(name, c.e.mask?.[reg], c.e.dye?.[reg], c.e.ramp)]))));
     if (my !== token) return;
     const ctx = atlasCanvas.getContext('2d');
     ctx.fillStyle = '#7d7468'; ctx.fillRect(0, 0, 1024, 1024);
@@ -130,8 +232,9 @@
     atlasTex.needsUpdate = true;
     // meshes
     while (root.children.length) { const m = root.children.pop(); m.geometry.dispose(); }
-    let faceBox = null;
+    current = [];
     const faceFile = chosen.find((c) => c.slot === 25 && c.e.m)?.e.m;
+    let faceGeo = null;
     parts.forEach((meta, i) => {
       const g = geos[i];
       const idx = [];
@@ -141,14 +244,16 @@
         for (let k = start; k < start + count; k++) idx.push(g.idx[k]);
       }
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3));
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(g.pos), 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2));
       geo.setIndex(idx);
       geo.computeVertexNormals();
       root.add(new THREE.Mesh(geo, material));
-      if (meta.file === faceFile) { geo.computeBoundingBox(); faceBox = geo.boundingBox.clone(); }
+      current.push({ meta, g, geo, body: i === 0 });
+      if (meta.file === faceFile) faceGeo = geo;
     });
-    headBox = faceBox;
+    applyPose();
+    if (faceGeo) { faceGeo.computeBoundingBox(); headBox = faceGeo.boundingBox.clone(); } else headBox = null;
     if (docKey !== bodyBox?.key) {
       const box = new THREE.Box3().setFromObject(root.children[0]);
       bodyBox = { key: docKey, box };
@@ -207,6 +312,7 @@
   });
 
   $effect(() => { race; gender; JSON.stringify(labels); if (renderer) update(); });
+  $effect(() => { stand; JSON.stringify(face); if (renderer) applyPose(); });
 </script>
 
 <div class="view">
@@ -219,7 +325,11 @@
     <button onclick={() => frame('body')}>{de ? 'Körper' : 'Body'}</button>
     <button onclick={() => frame('face')}>{de ? 'Gesicht' : 'Face'}</button>
   </div>
-  <p class="hint">{de ? 'Ziehen dreht, Mausrad zoomt, Rechtsklick verschiebt. Körperbau und Gesichtsregler fehlen noch.' : 'Drag to rotate, wheel to zoom, right-drag to pan. Body type and face sliders are not shown yet.'}</p>
+  <div class="poses">
+    <button class:on={stand} onclick={() => (stand = true)}>{de ? 'Stehen' : 'Stand'}</button>
+    <button class:on={!stand} onclick={() => (stand = false)}>{de ? 'Grundpose' : 'Base pose'}</button>
+  </div>
+  <p class="hint">{de ? 'Ziehen dreht, Mausrad zoomt, Rechtsklick verschiebt.' : 'Drag to rotate, wheel to zoom, right-drag to pan.'}</p>
 </div>
 
 <style>
@@ -230,6 +340,9 @@
   .status, .missing { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); color: var(--muted); font-size: .9rem; text-align: center; max-width: 80%; }
   .cams { position: absolute; top: .6rem; right: .6rem; display: flex; gap: .35rem; }
   .cams button { border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--text-2); border-radius: 8px; padding: .3rem .65rem; cursor: pointer; font-size: .82rem; backdrop-filter: blur(6px); }
-  .cams button:hover { color: var(--accent); border-color: var(--accent); }
+  .cams button:hover, .poses button:hover { color: var(--accent); border-color: var(--accent); }
+  .poses { position: absolute; top: .6rem; left: .6rem; display: flex; gap: .35rem; }
+  .poses button { border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--text-2); border-radius: 8px; padding: .3rem .65rem; cursor: pointer; font-size: .82rem; backdrop-filter: blur(6px); }
+  .poses button.on { color: var(--accent); border-color: var(--accent); }
   .hint { margin: .5rem 0 0; color: var(--muted); font-size: .78rem; }
 </style>

@@ -60,7 +60,7 @@ def main():
     params = {r['ID']: name(r['localizedTextId']) for r in rows(a.client_json, 'CustomizationParameter')}
     sliders = collections.defaultdict(list)
     for r in sorted(rows(a.client_json, 'CustomizationParameterMap'), key=lambda r: (r['raceId'], r['genderEnum'], r['dataOrder'])):
-        sliders[f"{r['raceId']}-{r['genderEnum']}"].append({'bone': r['modelBoneId'], 'param': params.get(r['customizationParameterId']), 'order': r['dataOrder']})
+        sliders[f"{r['raceId']}-{r['genderEnum']}"].append({'bone': r['modelBoneId'], 'pid': r['customizationParameterId'], 'param': params.get(r['customizationParameterId']), 'order': r['dataOrder']})
 
     out = {'races': races, 'labels': labels, 'options': options, 'sliders': sliders,
            'factions': {166: {'n': 'Dominion', 'nd': 'Dominion'}, 167: {'n': 'Exile', 'nd': 'Verbannte'}}}

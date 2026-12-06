@@ -3,8 +3,8 @@
 
 python3 build_models.py --client <unpacked client dir> --client-json <DB-json> --out out/models
 
-<unpacked client dir> must hold Art/Character/** (bezgelor's tools/archive/unpack.py, glob
-'Art/Character/**'). For every playable race and sex writes <out>/<race>-<sex>.json and the
+<unpacked client dir> must hold Art/Character/** and Art/Dev/DyeColor_Skin_Ramp.tex (bezgelor's
+tools/archive/unpack.py). For every playable race and sex writes <out>/<race>-<sex>.json and the
 geometry of the models it uses (<out>/geo/<name>.bin), and copies the colour textures the
 customization options use to <out>/tex/ (the browser decodes them, see web/src/lib/wstex.js).
 
@@ -21,6 +21,9 @@ regions, <name>.<ComponentRegion>.tex; the race's ComponentRegionRect layout say
 region goes in the 1024 x 1024 skin atlas that all of the character's meshes use.
 """
 import argparse, hashlib, json, os, shutil, struct, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import m3skel  # noqa: E402
 from array import array
 
 H = 0x630
@@ -62,6 +65,20 @@ def parse_m3(data):
             uv.extend((u, v))
     else:
         uv.extend([0.0] * (nv * 2))
+    # skinning: per vertex 4 bone slots (into the 0x1b0 table from the submesh's first entry) + weights
+    lut = struct.unpack_from('<%dH' % q(0x1b0), data, H + q(0x1b8)) if q(0x1b0) else ()
+    bidx, bw = bytearray(nv * 4), bytearray(nv * 4)
+    if types[4] == 4 and types[5] == 4 and lut:
+        for s in range(ns):
+            o = base + soff + s * 0x70
+            _si, sv, _ic, vc = struct.unpack_from('<4I', data, o)
+            first = struct.unpack_from('<H', data, o + 0x10)[0]
+            for v in range(sv, sv + vc):
+                p = base + v * stride
+                for k in range(4):
+                    j = first + data[p + offs[4] + k]
+                    bidx[v * 4 + k] = lut[j] if j < len(lut) else 0
+                bw[v * 4:v * 4 + 4] = data[p + offs[5]:p + offs[5] + 4]
     local = struct.unpack_from('<%dH' % ni, data, base + ioff)
     idx, subs = array('I'), []
     for s in range(ns):
@@ -71,16 +88,21 @@ def parse_m3(data):
         mesh = groups[grp] if grp != 0xFFFF and grp < len(groups) else 0
         subs.append([len(idx), ic, mesh, part])
         idx.extend(sv + local[k] for k in range(si, si + ic))
-    return {'nv': nv, 'ni': len(idx), 'scale': scale, 'subs': subs}, pos, uv, idx
+    return {'nv': nv, 'ni': len(idx), 'scale': scale, 'subs': subs}, pos, uv, idx, (list(bidx), bw)
 
 
-def write_geo(path, pos, uv, idx):
+def write_geo(path, pos, uv, idx, skin=None):
+    """int16 positions (padded to 4 bytes), float uv, uint32 indices, then u8 x4 bone (the model's
+    own bone numbers) and u8 x4 weight per vertex."""
     if len(pos) % 2:
         pos = pos + array('h', [0])
     with open(path + '.tmp', 'wb') as fh:
         fh.write(pos.tobytes())
         fh.write(array('f', uv).tobytes())
         fh.write(idx.tobytes())
+        if skin:
+            fh.write(bytes(skin[0]))
+            fh.write(bytes(skin[1]))
     os.replace(path + '.tmp', path)
 
 
@@ -96,8 +118,7 @@ def main():
         os.makedirs(os.path.join(out, d), exist_ok=True)
 
     files = {}
-    root = os.path.join(a.client, 'Art', 'Character')
-    for dp, _, fs in os.walk(root):
+    for dp, _, fs in [w for r in ('Character', 'Dev') for w in os.walk(os.path.join(a.client, 'Art', r))]:
         for f in fs:
             full = os.path.join(dp, f)
             files[os.path.relpath(full, a.client).replace(os.sep, '\\').lower()] = full
@@ -108,14 +129,26 @@ def main():
     for r in table(db, 'ComponentRegionRect'):
         rects.setdefault(r['componentLayoutId'], []).append([r['regionId'], r['rectMinX'], r['rectMinY'], r['rectLimX'], r['rectLimY']])
     displays = {r['ID']: r for r in table(db, 'ItemDisplay')}
+    color_sets = {r['ID']: r for r in table(db, 'ItemColorSet')}
+    poses = {r['ID']: r for r in table(db, 'ModelPose')}
+    params = {r['ID']: r for r in table(db, 'CustomizationParameter')}
+    pmap = table(db, 'CustomizationParameterMap')
+    ramps = {r['ID']: r for r in table(db, 'DyeColorRamp')}
+    ramp_src = files.get('art\\dev\\dyecolor_skin_ramp.tex')
+    if ramp_src:  # one row per DyeColorRamp.rampIndex, 256 shades
+        shutil.copyfile(ramp_src, os.path.join(out, 'tex', 'dyeramp-skin.tex'))
     cc = table(db, 'CharacterCustomization')
     combos = sorted({(r['raceId'], r['gender']) for r in cc if r['raceId'] in races and r['gender'] in (0, 1)})
 
     geo_done, tex_done = {}, {}
     problems = []
 
-    def model(path, race, sex):
-        """Path as ItemDisplay or Race names it -> geometry file name (or None)."""
+    body_ids = {}
+
+    def model(path, race, sex, body=None):
+        """Path as ItemDisplay or Race names it -> geometry meta (or None). Without `body` the model
+        is a body: its skeleton goes into the meta. With `body` (the body's meta) the part's bones
+        are matched to the body's."""
         p = path.replace('/', '\\').lower()
         cands = [p]
         stem = p[:-3] if p.endswith('.m3') else p
@@ -124,13 +157,21 @@ def main():
             if c in files:
                 if c not in geo_done:
                     try:
-                        meta, pos, uv, idx = parse_m3(open(files[c], 'rb').read())
+                        data = open(files[c], 'rb').read()
+                        meta, pos, uv, idx, skin = parse_m3(data)
+                        if body is None:
+                            meta['skel'] = m3skel.skeleton(data)
+                            body_ids[c] = m3skel.body_ids(data)
+                        else:
+                            meta['bones'] = m3skel.part_bones(data, body_ids[body['path']])
                     except Exception as err:  # noqa: BLE001
                         problems.append('%s: %s' % (c, err))
                         geo_done[c] = None
                         return None
+                    meta['path'] = c
+                    meta['skin'] = True
                     name = c.rsplit('\\', 1)[-1][:-3] + '-' + hashlib.md5(c.encode()).hexdigest()[:6]
-                    write_geo(os.path.join(out, 'geo', name + '.bin'), pos, uv, idx)
+                    write_geo(os.path.join(out, 'geo', name + '.bin'), pos, uv, idx, skin)
                     meta['file'] = name
                     geo_done[c] = meta
                 return geo_done[c]
@@ -174,7 +215,7 @@ def main():
             it = displays[i]
             e = {}
             if it['skinnedModel']:
-                m = model(it['skinnedModel'], race, sex)
+                m = model(it['skinnedModel'], race, sex, body)
                 if m:
                     parts[m['file']] = m
                     e['m'] = m['file']
@@ -192,10 +233,32 @@ def main():
                 if it['skinMaskMap']:
                     # blend weights for the layer; a region without a mask piece is left alone
                     e['mask'] = {reg_id: t for reg_id, *_ in lay if (t := texture(it['skinMaskMap'], regions[reg_id], race, sex))}
+            # body type: ModelPose Default_BodyType_A-F (body-type keys 0-5) with a weight
+            pose = poses.get(it['modelPoseId'])
+            if pose and pose['description'].startswith('Default_BodyType_'):
+                e['pose'] = ['ABCDEF'.index(pose['description'][-1]), it['modelPoseBlend']]
+            # tint: the dye map says how much of the colour set's first ramp replaces the colour
+            cset = color_sets.get(it['itemColorSetId'])
+            ramp = ramps.get(cset['dyeColorRampId00']) if cset else None
+            if ramp and ramp['componentMapEnum'] == 0 and it['skinDyeMap'] and ramp_src:
+                dye = {reg_id: t for reg_id, *_ in lay if (t := texture(it['skinDyeMap'], regions[reg_id], race, sex))}
+                if dye:
+                    e['dye'] = dye
+                    e['ramp'] = ramp['rampIndex']
             e['slot'] = r['itemSlotId']
             disp[i] = e
+        # face sliders: [ModelBone id, kind (s scale, r rotation, p position), axis, factor, CustomizationParameter id]
+        sliders = []
+        for r in sorted(pmap, key=lambda r: (r['dataOrder'], r['ID'])):
+            if r['raceId'] != race_id or r['genderEnum'] != sex or r['customizationParameterId'] not in params:
+                continue
+            pr = params[r['customizationParameterId']]
+            for kind, keys in (('s', ('sclX', 'sclY', 'sclZ')), ('r', ('rotX', 'rotY', 'rotZ')), ('p', ('posX', 'posY', 'posZ'))):
+                for axis, k in enumerate(keys):
+                    if pr[k]:
+                        sliders.append([r['modelBoneId'], kind, axis, pr[k], r['customizationParameterId']])
         doc = {
-            'race': race_id, 'sex': sex, 'body': body, 'parts': parts, 'layout': lay, 'displays': disp,
+            'race': race_id, 'sex': sex, 'body': body, 'parts': parts, 'layout': lay, 'displays': disp, 'sliders': sliders,
             'rows': [[r['itemSlotId'], r['itemDisplayId'], r['characterCustomizationLabelId00'], r['value00'],
                       r['characterCustomizationLabelId01'], r['value01']] for r in rows],
         }
