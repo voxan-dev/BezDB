@@ -58,6 +58,11 @@
     }
     return geoCache.get(meta.file);
   }
+  // true when every vertex of an index range sits at uv (0, 0)
+  function noUv(g, start, count) {
+    for (let k = start; k < start + count; k++) { const v = g.idx[k]; if (g.uv[2 * v] || g.uv[2 * v + 1]) return false; }
+    return true;
+  }
   function getTex(name) {
     if (!texCache.has(name)) {
       texCache.set(name, fetch(`models/tex/${name}.tex`).then((r) => r.arrayBuffer()).then(decodeTex).catch(() => null));
@@ -75,23 +80,23 @@
         const c = document.createElement('canvas');
         c.width = t.width; c.height = t.height;
         const px = new Uint8ClampedArray(t.data);
-        let alpha = null;
-        if (m) {
-          if (m.width === t.width && m.height === t.height) alpha = m.data;
-          else {
-            const mc = document.createElement('canvas'); mc.width = m.width; mc.height = m.height;
-            mc.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.data), m.width, m.height), 0, 0);
-            const sc = document.createElement('canvas'); sc.width = t.width; sc.height = t.height;
-            const sx = sc.getContext('2d'); sx.drawImage(mc, 0, 0, t.width, t.height);
-            alpha = sx.getImageData(0, 0, t.width, t.height).data;
-          }
-        }
+        // masks and dye maps can come in another size than the colour: scale them to it
+        const fit = (m) => {
+          if (!m) return null;
+          if (m.width === t.width && m.height === t.height) return m.data;
+          const mc = document.createElement('canvas'); mc.width = m.width; mc.height = m.height;
+          mc.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(m.data), m.width, m.height), 0, 0);
+          const sc = document.createElement('canvas'); sc.width = t.width; sc.height = t.height;
+          const sx = sc.getContext('2d'); sx.drawImage(mc, 0, 0, t.width, t.height);
+          return sx.getImageData(0, 0, t.width, t.height).data;
+        };
+        const alpha = fit(m), dyeW = fit(dye);
         for (let i = 3; i < px.length; i += 4) px[i] = alpha ? alpha[i - 3] : 255;
         // dye: the dye map's weight blends towards the ramp row's shade at the pixel's brightness
-        if (dye && rampTex && dye.width === t.width && dye.height === t.height && ramp < rampTex.height) {
+        if (dyeW && rampTex && ramp < rampTex.height) {
           const row = ramp * rampTex.width * 4, rw = rampTex.width - 1, rd = rampTex.data;
           for (let i = 0; i < px.length; i += 4) {
-            const w = dye.data[i] / 255;
+            const w = dyeW[i] / 255;
             if (!w) continue;
             const l = Math.round(((0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) / 255) * rw) * 4 + row;
             px[i] += (rd[l] - px[i]) * w; px[i + 1] += (rd[l + 1] - px[i + 1]) * w; px[i + 2] += (rd[l + 2] - px[i + 2]) * w;
@@ -283,6 +288,8 @@
         // the high bit (0x10000) marks a group's default variant; the low 16 bits are the ModelMesh id
         if (mesh && !meshes.has(mesh & 0xffff)) continue;
         if (i === 0 && hideParts.has(part)) continue;
+        // a body piece without texture coordinates (Mordesh: a stand-in head under the face model)
+        if (i === 0 && noUv(g, start, count)) continue;
         // a material of an armor model samples either the skin atlas or the armor atlas
         const into = meta.mats?.[mat] === 'a' ? aidx : idx;
         for (let k = start; k < start + count; k++) into.push(g.idx[k]);

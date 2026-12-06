@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""3D models for mounts, pets, housing decor and items with an object model (weapons, ...).
+
+python3 build_objects.py --index <ClientData.index> --unpack <bezgelor tools/archive/unpack.py>
+    --client-json <DB-json> --jh <jabbithole.sqlite> --out out/objects
+
+Reads the models and their textures straight from the client archive (no unpacking to disk).
+  mount / pet: jabbithole game_preview_creature_id -> Creature2 -> Creature2DisplayGroupEntry
+               -> Creature2DisplayInfo (assetPath, assetTexture00/01 for the texture slots
+               modelTextureId00/01, modelMeshId00-..)
+  decor:       HousingDecorInfo.creature2IdActiveProp (creature) or jabbithole hookassetid /
+               HousingDecorInfo.hookAssetId -> HookAsset.asset
+  hoverboard:  game_preview_hoverboard_item_id -> ItemDisplay (objectModel, skinColorMap)
+  item:        Item2.itemDisplayId -> ItemDisplay.objectModel (objectTexture0/1 for
+               modelTextureIdObject00/01)
+M3 textures (+0x1c0, 32 bytes each): u16 slot (0xffff fixed, else replaceable by a display's
+texture with that modelTextureId), u16 kind (0 colour, 1 normal), ..., +0x10 u64 path length
+(UTF-16 chars), +0x18 u64 offset of the path behind the table. A material names its colour
+and normal texture through its descriptions (see colour_textures).
+
+Writes <out>/index.json {mounts|pets|decor|items: {jabbithole id: model key}}, per model
+<out>/m/<key>.json {nv, ni, scale, subs: [[first index, count, material]], tex: [texture per
+material]} and <out>/geo/<key>.bin (build_models.write_geo layout, no skin), <out>/tex/<hash>.tex.
+"""
+import argparse, hashlib, importlib.util, json, os, re, sqlite3, struct, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from build_models import H, parse_m3, write_geo  # noqa: E402
+
+
+def table(d, name):
+    return list(json.load(open(os.path.join(d, name + '.json'), encoding='utf-8')).values())[0]
+
+
+def m3_textures(data):
+    q = lambda o: struct.unpack_from('<Q', data, o)[0]  # noqa: E731
+    tn, toff = q(0x1c0), q(0x1c8)
+    sb = H + toff + tn * 32
+    out = []
+    for i in range(tn):
+        t, = struct.unpack_from('<I', data, H + toff + i * 32)
+        n, o = struct.unpack_from('<QQ', data, H + toff + i * 32 + 16)
+        out.append((t & 0xffff, t >> 16, data[sb + o:sb + o + n * 2].decode('utf-16le', 'replace').strip('\x00 ')))
+    return out
+
+
+def colour_textures(data, texs):
+    """Per material the index of its colour texture (or None). Materials (+0x1f0) are 0x30 bytes:
+    +0x20 u64 count and +0x28 u64 offset (behind the material array) of 0x128-byte descriptions
+    that start with u16 colour and u16 normal texture index (0xffff none)."""
+    q = lambda o: struct.unpack_from('<Q', data, o)[0]  # noqa: E731
+    mn, moff = q(0x1f0), q(0x1f8)
+    base = H + moff + mn * 0x30
+    out = []
+    for m in range(mn):
+        n, o = q(H + moff + m * 0x30 + 0x20), q(H + moff + m * 0x30 + 0x28)
+        hit = None
+        for k in range(min(n, 16)):
+            c, = struct.unpack_from('<H', data, base + o + k * 0x128)
+            if c < len(texs) and texs[c][1] == 0 and (texs[c][2] or texs[c][0] != 0xffff):
+                hit = c
+                break
+        out.append(hit)
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--index', required=True)
+    ap.add_argument('--unpack', required=True)
+    ap.add_argument('--client-json', required=True)
+    ap.add_argument('--jh', required=True)
+    ap.add_argument('--out', required=True)
+    a = ap.parse_args()
+    spec = importlib.util.spec_from_file_location('unpack', a.unpack)
+    up = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(up)
+    index = up.Index(a.index)
+    entries = {e.path.replace('/', '\\').lower(): e for e in index.entries}
+    archive = up.ArchiveData(up.archive_path_for(a.index))
+
+    def read(path):
+        e = entries.get(path.replace('/', '\\').lower())
+        if not e:
+            return None
+        try:
+            return b''.join(up.file_data(archive, e))
+        except Exception:  # noqa: BLE001
+            return None
+
+    db = a.client_json
+    out = a.out
+    for d in ('geo', 'tex', 'm'):
+        os.makedirs(os.path.join(out, d), exist_ok=True)
+    jh = sqlite3.connect(a.jh)
+
+    # what to build: kind -> {jabbithole id: (m3 path, {texture slot: path}, [mesh ids])}
+    want = {'mounts': {}, 'pets': {}, 'decor': {}, 'items': {}}
+    c2 = {r['ID']: r for r in table(db, 'Creature2')}
+    dinfo = {r['ID']: r for r in table(db, 'Creature2DisplayInfo')}
+    groups = {}
+    for r in table(db, 'Creature2DisplayGroupEntry'):
+        groups.setdefault(r['creature2DisplayGroupId'], []).append(r)
+
+    def creature(cid):
+        c = c2.get(int(cid or 0)) if cid and int(cid) < 0xffffffff else None
+        if not c:
+            return None
+        for g in sorted(groups.get(c['creature2DisplayGroupId'], []), key=lambda g: -g.get('weight', 0)):
+            d = dinfo.get(g['creature2DisplayInfoId'])
+            if d and d['assetPath']:
+                tex = {d['modelTextureId%02d' % k]: d['assetTexture%02d' % k] for k in range(2)
+                       if d.get('modelTextureId%02d' % k) and d.get('assetTexture%02d' % k)}
+                meshes = [d[k] for k in sorted(d) if k.startswith('modelMeshId') and d[k]]
+                return d['assetPath'], tex, meshes
+        return None
+
+    for kind in ('mounts', 'pets'):
+        for jid, cid in jh.execute(f'select id, game_preview_creature_id from {kind}'):
+            if (m := creature(cid)):
+                want[kind][int(jid)] = m
+    mesh_names = {r['ID']: re.sub(r'\d+$', '', r['EnumName'] or '') for r in table(db, 'ModelMesh')}
+    fam = lambda m: mesh_names.get(m, m)  # noqa: E731
+    hooks = {r['ID']: r for r in table(db, 'HookAsset')}
+    # decor: a creature prop (traps, ...) if it has one, else the hook asset (jabbithole's hookassetid
+    # or, where that is 0, HousingDecorInfo.hookAssetId)
+    hdi = {r['ID']: r for r in table(db, 'HousingDecorInfo')}
+    for jid, gid, hid in jh.execute('select id, game_id, hookassetid from housing_decors'):
+        info = hdi.get(int(gid or 0)) or {}
+        if (m := creature(info.get('creature2IdActiveProp'))):
+            want['decor'][int(jid)] = m
+            continue
+        h = hooks.get(int(hid or 0) or info.get('hookAssetId') or 0)
+        if h and h['asset'] and h['asset'].lower().endswith('.m3'):
+            want['decor'][int(jid)] = (h['asset'], {}, [])
+    disp = {r['ID']: r for r in table(db, 'ItemDisplay')}
+    items = {r['ID']: r for r in table(db, 'Item2')}
+
+    def item_model(gid):
+        it = items.get(int(gid or 0))
+        d = disp.get(it['itemDisplayId']) if it else None
+        if d and d['objectModel']:
+            tex = {d['modelTextureIdObject%02d' % k]: d['objectTexture%d' % k] for k in range(2)
+                   if d.get('modelTextureIdObject%02d' % k) and d.get('objectTexture%d' % k)}
+            return d['objectModel'], tex, []
+        return None
+
+    # hoverboards: game_preview_hoverboard_item_id is an ItemDisplay (objectModel, colour in skinColorMap)
+    for jid, did in jh.execute("select id, game_preview_hoverboard_item_id from mounts where is_hoverboard = 't'"):
+        d = disp.get(int(did or 0))
+        if d and d['objectModel']:
+            want['mounts'][int(jid)] = (d['objectModel'], {'*': d['skinColorMap']} if d['skinColorMap'] else {}, [])
+    for jid, gid in jh.execute('select id, game_id from items'):
+        if (m := item_model(gid)):
+            want['items'][int(jid)] = m
+
+    index_out = {k: {} for k in want}
+    done, failed, texdone = {}, 0, {}
+
+    def tex_file(path):
+        if path in texdone:
+            return texdone[path]
+        h = hashlib.sha1(path.lower().encode()).hexdigest()[:12]
+        dest = os.path.join(out, 'tex', h + '.tex')
+        if not os.path.exists(dest):
+            b = read(path)
+            if not b or b[:3] != b'XFG':
+                texdone[path] = None
+                return None
+            with open(dest, 'wb') as fh:
+                fh.write(b)
+        texdone[path] = h
+        return h
+
+    for kind, objs in want.items():
+        for jid, (path, over, meshes) in objs.items():
+            key = hashlib.sha1(json.dumps([path.lower(), sorted(over.items(), key=str), meshes]).encode()).hexdigest()[:12]
+            if key not in done:
+                done[key] = False
+                data = read(path)
+                if data:
+                    try:
+                        meta, pos, uv, idx, _skin = parse_m3(data)
+                        texs = m3_textures(data)
+                        cols = colour_textures(data, texs)
+                    except Exception:  # noqa: BLE001
+                        meta = None
+                    if meta:
+                        # mesh variants come in families (Mesh_Character01-.., Armor_Item01-..):
+                        # a family with a listed mesh shows that one, else its default (bit 0x10000)
+                        mset = {m & 0xffff for m in meshes}
+                        lfam = {fam(m) for m in mset}
+                        subs = [s for s in meta['subs'] if not s[2] or (s[2] & 0xffff) in mset
+                                or (s[2] & 0x10000 and fam(s[2] & 0xffff) not in lfam)]
+                        tex = []
+                        for ci in cols:
+                            if ci is None:
+                                tex.append(None)
+                                continue
+                            slot, _, p = texs[ci]
+                            # '*': the display's colour replaces every replaceable colour texture
+                            o = over.get(slot) or (over.get('*') if slot != 0xffff else None)
+                            tex.append(tex_file(o or p) if o or p else None)
+                        if subs:
+                            write_geo(os.path.join(out, 'geo', key + '.bin'), pos, uv, idx)
+                            doc = {'nv': meta['nv'], 'ni': meta['ni'], 'scale': meta['scale'],
+                                   'subs': [[s[0], s[1], s[4]] for s in subs], 'tex': tex}
+                            with open(os.path.join(out, 'm', key + '.json'), 'w') as fh:
+                                json.dump(doc, fh, separators=(',', ':'))
+                            done[key] = True
+                if not done[key]:
+                    failed += 1
+            if done[key]:
+                index_out[kind][jid] = key
+    archive.close()
+    with open(os.path.join(out, 'index.json'), 'w') as fh:
+        json.dump(index_out, fh, separators=(',', ':'))
+    print('objects:', {k: len(v) for k, v in index_out.items()}, 'models', sum(done.values()), 'failed', failed,
+          'textures', sum(1 for v in texdone.values() if v))
+
+
+if __name__ == '__main__':
+    sys.exit(main())

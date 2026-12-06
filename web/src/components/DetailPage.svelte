@@ -210,6 +210,7 @@
       </aside>
 
       <div class="content">
+        {#if ['mounts', 'pets', 'decor', 'items'].includes(type)}{#await import('./ModelView.svelte') then M}<M.default kind={type} {id} />{/await}{/if}
         {#each texts as [label, v]}
           <section class="card text">
             {#if label}<h2>{L(label)}</h2>{/if}

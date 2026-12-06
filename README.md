@@ -48,6 +48,7 @@ Die einzelnen Schritte:
 | `pipeline/build_customizer.py` | Völker, Merkmale und erlaubte Werte für den Customizer. |
 | `pipeline/build_maps.py` | Gebietskarten (UI/Maps) nach WebP, für die Fundorte. |
 | `pipeline/build_models.py` | Charaktermodelle (M3) und Hauttexturen für die 3D-Vorschau im Customizer. |
+| `pipeline/build_objects.py` | 3D-Modelle für Reittiere, Haustiere, Dekor und Items mit Objektmodell (Waffen …), direkt aus dem Archiv. |
 | `pipeline/wstex.py` | Liest WildStar-Texturen (`.tex`), auch das JPEG-artige Kompressionsformat. |
 | `pipeline/wslang.py` | Liest die Sprachdateien (`en-US.bin`, `de-DE.bin`). |
 
@@ -86,6 +87,22 @@ setzt daraus pro Charakter einen Haut-Atlas zusammen (Regionen aus `ComponentReg
   der Knochen (Zeiten 1000–2667, neutral 50000).
 - **Gesichtsregler:** `CustomizationParameterMap`/`CustomizationParameter` (Knochen, Skalierung/Drehung/Position).
   Nur Vorschau: Stärken sind geschätzt, und das Format der Reglerwerte im Charakter-Code ist noch ungeprüft.
+
+## 3D-Modelle auf den Detailseiten
+
+`build_objects.py` liest Modelle und Texturen direkt aus `ClientData.archive` (kein Entpacken) und schreibt
+`objects/index.json` (Art → Jabbithole-ID → Modell), `objects/m/*.json`, `objects/geo/*.bin`, `objects/tex/*.tex`.
+
+- **Reittiere/Haustiere:** `game_preview_creature_id` → `Creature2` → `Creature2DisplayGroupEntry` →
+  `Creature2DisplayInfo` (`assetPath`, `assetTexture00/01` für die Textur-Slots `modelTextureId00/01`,
+  `modelMeshId..`). Hoverboards: `game_preview_hoverboard_item_id` ist eine `ItemDisplay`-ID.
+- **Dekor:** `HousingDecorInfo.creature2IdActiveProp` (Kreatur) oder `HookAsset.asset`.
+- **Items:** `Item2.itemDisplayId` → `ItemDisplay.objectModel` (`objectTexture0/1`).
+- **M3:** Indexgröße steht bei Geometrie +0x6c (2 oder 4, große Modelle haben u32-Indizes). Materialien sind
+  0x30 Bytes mit Zahl/Offset von 0x128-Byte-Beschreibungen, die mit Farb- und Normal-Texturindex beginnen.
+  Mesh-Varianten bilden Familien nach `ModelMesh.EnumName` (Mesh_Character01–…, Armor_Item01–…): ist eine
+  Variante gelistet, wird sie gezeigt, sonst die Standardvariante (Bit 0x10000).
+- Gezeigt wird die Grundpose ohne Animation.
 
 ## Rechtliches
 

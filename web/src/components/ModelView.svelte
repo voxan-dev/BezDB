@@ -1,0 +1,132 @@
+<script>
+  // 3D view of a mount, pet, decor or item model (objects/, built by pipeline/build_objects.py)
+  import { onMount } from 'svelte';
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+  import { decodeTex } from '../lib/wstex.js';
+  import { app } from '../lib/state.svelte.js';
+
+  let { kind, id } = $props();
+  const de = $derived(app.lang === 'de');
+  let host, renderer, scene, camera, controls, root;
+  let state = $state('loading'); // loading | ok | none
+  let token = 0;
+
+  let indexP = null;
+  const index = () => (indexP ||= fetch('objects/index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  const texCache = new Map();
+  function texture(name) {
+    if (!texCache.has(name)) {
+      texCache.set(name, fetch(`objects/tex/${name}.tex`).then((r) => r.arrayBuffer()).then((b) => {
+        const t = decodeTex(b);
+        const px = new Uint8ClampedArray(t.data);
+        for (let i = 3; i < px.length; i += 4) px[i] = 255; // alpha holds material data, not opacity
+        const tx = new THREE.DataTexture(px, t.width, t.height, THREE.RGBAFormat);
+        tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+        tx.generateMipmaps = true; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.anisotropy = 4;
+        tx.needsUpdate = true;
+        return tx;
+      }).catch(() => null));
+    }
+    return texCache.get(name);
+  }
+
+  async function load() {
+    const my = ++token;
+    state = 'loading';
+    const idx = await index();
+    const key = idx?.[kind]?.[id];
+    if (!key) { if (my === token) state = 'none'; return; }
+    const [meta, buf] = await Promise.all([
+      fetch(`objects/m/${key}.json`).then((r) => r.json()),
+      fetch(`objects/geo/${key}.bin`).then((r) => r.arrayBuffer()),
+    ]).catch(() => [null, null]);
+    if (!meta || my !== token) { if (my === token) state = 'none'; return; }
+    const nv = meta.nv, ni = meta.ni;
+    const p16 = new Int16Array(buf, 0, nv * 3);
+    let off = nv * 3 * 2; off += off % 4;
+    const uv = new Float32Array(buf, off, nv * 2);
+    const all = new Uint32Array(buf, off + nv * 8, ni);
+    const pos = new Float32Array(nv * 3);
+    for (let i = 0; i < pos.length; i++) pos[i] = p16[i] * meta.scale;
+    const maps = await Promise.all(meta.tex.map((t) => (t ? texture(t) : null)));
+    if (my !== token) return;
+    const mats = maps.map((m) => new THREE.MeshStandardMaterial({ map: m, color: m ? 0xffffff : 0x8a8580, roughness: 0.7, metalness: 0.05, side: THREE.DoubleSide }));
+    if (!mats.length) mats.push(new THREE.MeshStandardMaterial({ color: 0x8a8580 }));
+    const idx2 = [], geo = new THREE.BufferGeometry();
+    for (const [start, count, mat] of meta.subs) {
+      geo.addGroup(idx2.length, count, Math.min(mat, mats.length - 1));
+      for (let k = start; k < start + count; k++) idx2.push(all[k]);
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+    geo.setIndex(idx2);
+    geo.computeVertexNormals();
+    while (root.children.length) { const m = root.children.pop(); m.geometry.dispose(); }
+    root.add(new THREE.Mesh(geo, mats));
+    // frame the model
+    // bounds of the drawn vertices only (the buffer also holds hidden variants)
+    // pieces lying far away from the biggest one (markers, effects) are not drawn
+    const boxes = meta.subs.map(([start, count]) => {
+      const bb = new THREE.Box3(), v = new THREE.Vector3();
+      for (let k = start; k < start + count; k++) bb.expandByPoint(v.set(pos[3 * all[k]], pos[3 * all[k] + 1], pos[3 * all[k] + 2]));
+      return bb;
+    });
+    const main = boxes[meta.subs.reduce((bi, s, i) => (s[1] > meta.subs[bi][1] ? i : bi), 0)];
+    const mc = main.getCenter(new THREE.Vector3()), mr = Math.max(main.getSize(new THREE.Vector3()).length(), 0.01);
+    const b = new THREE.Box3();
+    geo.groups.forEach((g, i) => {
+      if (boxes[i].getCenter(new THREE.Vector3()).distanceTo(mc) > mr * 2.5) g.count = 0;
+      else b.union(boxes[i]);
+    });
+    const c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3());
+    const r = Math.max(size.x, size.y, size.z) || 1;
+    controls.target.copy(c);
+    camera.near = r / 100; camera.far = r * 50; camera.updateProjectionMatrix();
+    camera.position.copy(c).addScaledVector(new THREE.Vector3(0.8, 0.45, 1).normalize(), r * 1.9);
+    controls.minDistance = r * 0.2; controls.maxDistance = r * 8;
+    controls.update();
+    state = 'ok';
+  }
+
+  onMount(() => {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    host.appendChild(renderer.domElement);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(32, 1, 0.05, 100);
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3226, 1.7));
+    const keyL = new THREE.DirectionalLight(0xffffff, 2.2); keyL.position.set(2, 4, 5); scene.add(keyL);
+    const rim = new THREE.DirectionalLight(0x9fe9ff, 1.1); rim.position.set(-3, 2, -4); scene.add(rim);
+    root = new THREE.Group(); scene.add(root);
+    const resize = () => {
+      const w = host.clientWidth, h = host.clientHeight;
+      renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    };
+    const ro = new ResizeObserver(resize); ro.observe(host); resize();
+    renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+    return () => { ro.disconnect(); renderer.setAnimationLoop(null); renderer.dispose(); controls.dispose(); };
+  });
+
+  $effect(() => { kind; id; if (renderer) load(); });
+</script>
+
+<section class="card mv" class:hidden={state === 'none'}>
+  <h2>{de ? '3D-Modell' : '3D model'}</h2>
+  <div class="canvas" bind:this={host}></div>
+  {#if state === 'loading'}<div class="status">{de ? 'Lädt Modell …' : 'Loading model …'}</div>{/if}
+  <p class="hint">{de ? 'Ziehen dreht, Mausrad zoomt, Rechtsklick verschiebt.' : 'Drag to rotate, wheel to zoom, right-drag to pan.'}</p>
+</section>
+
+<style>
+  .mv { position: relative; }
+  .hidden { display: none; }
+  .canvas { width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--accent) 14%, var(--surface-2)), var(--bg) 75%); }
+  .canvas :global(canvas) { width: 100%; height: 100%; display: block; cursor: grab; }
+  .status { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--muted); font-size: .9rem; }
+  .hint { color: var(--muted); font-size: .78rem; margin: .5rem 0 0; }
+</style>

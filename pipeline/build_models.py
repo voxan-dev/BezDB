@@ -10,7 +10,8 @@ customization options use to <out>/tex/ (the browser decodes them, see web/src/l
 
 M3 (models): header 0x630 bytes, offsets relative to its end. +0x200/+0x208 the mesh groups
 (u32 ModelMesh ids), +0x250/+0x258 the geometry block:
-  +0x18 vertex count (u32), vertex size (u16); +0x20 11 attribute types, +0x2b their offsets
+  +0x18 vertex count (u32), vertex size (u16); +0x20 11 attribute types, +0x2b their offsets,
+  +0x6c index size (2 or 4)
   (type 1 = 3 float, 2 = 3 int16, 5 = 2 half float; attribute 0 = position, 8 = uv);
   +0x68 index count; +0x78 index offset; +0x80/+0x88 submeshes (0x70 bytes: first index,
   first vertex, index count, vertex count, +0x1e group index or 0xffff, +0x22 body part,
@@ -82,7 +83,8 @@ def parse_m3(data):
                     j = first + data[p + offs[4] + k]
                     bidx[v * 4 + k] = lut[j] if j < len(lut) else 0
                 bw[v * 4:v * 4 + 4] = data[p + offs[5]:p + offs[5] + 4]
-    local = struct.unpack_from('<%dH' % ni, data, base + ioff)
+    # index size at +0x6c: 2 (u16) or 4 (u32, big models such as mounts)
+    local = struct.unpack_from(('<%dI' if data[g + 0x6c] == 4 else '<%dH') % ni, data, base + ioff)
     idx, subs = array('I'), []
     for s in range(ns):
         o = base + soff + s * 0x70
@@ -260,7 +262,9 @@ def main():
             meshes = [it['modelMeshId%02d' % k] for k in range(4) if it['modelMeshId%02d' % k]]
             if meshes:
                 e['mesh'] = meshes
-            if it['skinColorMap']:
+            # a "_NONE" choice (e.g. CHR_Mordesh_M_FacialHair_NONE) carries a full-face placeholder
+            # texture without mask or region flags: drawing it would cover the dyed face
+            if it['skinColorMap'] and not (not rf and not it['skinMaskMap'] and str(it.get('description', '')).upper().endswith('_NONE')):
                 tex = {}
                 for reg_id, *_ in lay:
                     if on(reg_id) and (t := texture(it['skinColorMap'], regions[reg_id], race, sex)):

@@ -92,6 +92,8 @@ def main():
         '--out', os.path.join(a.out, 'maps'))
     run(py, os.path.join(HERE, 'build_models.py'), '--client', os.path.join(w, 'client'), '--client-json', os.path.join(w, 'DB-json'),
         '--out', os.path.join(a.out, 'models'))
+    run(py, os.path.join(HERE, 'build_objects.py'), '--index', idx('ClientData'), '--unpack', unpack,
+        '--client-json', os.path.join(w, 'DB-json'), '--jh', jh, '--out', os.path.join(a.out, 'objects'))
     print('done:', data)
 
 
