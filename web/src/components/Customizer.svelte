@@ -3,6 +3,7 @@
   import { decode, encode } from '../lib/charcode.js';
   import { t, num } from '../lib/i18n.js';
   import Money from './Money.svelte';
+  const preview = import('./Preview3D.svelte'); // three.js: only loaded here
 
   const de = $derived(app.lang === 'de');
   let data = $state(null);
@@ -111,6 +112,7 @@
 
   {#if data && char}
     <div class="grid">
+      <div class="col">
       <section class="card base">
         <h2>{de ? 'Grundlage' : 'Basics'}</h2>
         <div class="seg">
@@ -129,6 +131,28 @@
           {/each}
         </div>
         <button class="btn shuffle" onclick={randomize}>🎲 {de ? 'Zufällig' : 'Randomize'}</button>
+      </section>
+      <section class="card out">
+        <h2>{de ? 'Dein Code' : 'Your code'}</h2>
+        <div class="summary">{nm(data.factions[char.faction])} · {raceName(char.race)} · {char.gender ? (de ? 'weiblich' : 'female') : (de ? 'männlich' : 'male')}</div>
+        <textarea readonly rows="4" value={code} onfocus={(e) => e.currentTarget.select()}></textarea>
+        <div class="row">
+          <button class="btn primary" onclick={copy}>{copied ? t('copied') : t('copy')}</button>
+          <a class="btn" href="#/customizer?code={encodeURIComponent(code)}">{de ? 'Link' : 'Link'}</a>
+        </div>
+        {#if raw}
+          <details class="tech">
+            <summary>{de ? 'Technische Ansicht' : 'Technical view'}</summary>
+            <p class="mono">{raw.raw.join(' ')}</p>
+            {#if raw.extra}<p class="err">{de ? `${raw.extra} unbekannte Werte am Ende.` : `${raw.extra} unknown values at the end.`}</p>{/if}
+          </details>
+        {/if}
+      </section>
+      </div>
+
+      <section class="card preview">
+        <h2>{de ? 'Vorschau' : 'Preview'}</h2>
+        {#await preview}<p class="muted">{t('loading')}</p>{:then mod}{@const P = mod.default}<P race={char.race} gender={char.gender} labels={char.labels} />{/await}
       </section>
 
       <section class="card opts">
@@ -149,22 +173,7 @@
         {/if}
       </section>
 
-      <section class="card out">
-        <h2>{de ? 'Dein Code' : 'Your code'}</h2>
-        <div class="summary">{nm(data.factions[char.faction])} · {raceName(char.race)} · {char.gender ? (de ? 'weiblich' : 'female') : (de ? 'männlich' : 'male')}</div>
-        <textarea readonly rows="4" value={code} onfocus={(e) => e.currentTarget.select()}></textarea>
-        <div class="row">
-          <button class="btn primary" onclick={copy}>{copied ? t('copied') : t('copy')}</button>
-          <a class="btn" href="#/customizer?code={encodeURIComponent(code)}">{de ? 'Link' : 'Link'}</a>
-        </div>
-        {#if raw}
-          <details class="tech">
-            <summary>{de ? 'Technische Ansicht' : 'Technical view'}</summary>
-            <p class="mono">{raw.raw.join(' ')}</p>
-            {#if raw.extra}<p class="err">{de ? `${raw.extra} unbekannte Werte am Ende.` : `${raw.extra} unknown values at the end.`}</p>{/if}
-          </details>
-        {/if}
-      </section>
+
     </div>
   {:else}
     <p class="muted">{t('loading')}</p>
@@ -178,7 +187,9 @@
   .paste { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: 1.2rem; }
   .paste input { flex: 1 1 320px; font-family: var(--mono); font-size: .85rem; }
   .err { color: #ff8a8a; flex-basis: 100%; margin: .2rem 0 0; font-size: .9rem; }
-  .grid { display: grid; grid-template-columns: 300px 1fr 340px; gap: 1.2rem; align-items: start; }
+  .grid { display: grid; grid-template-columns: 320px minmax(0, 1fr) 400px; gap: 1.2rem; align-items: start; }
+  .col { display: grid; gap: 1.2rem; }
+  .preview { position: sticky; top: 1rem; }
   .seg { display: flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px; margin-bottom: .7rem; }
   .seg button { flex: 1; border: 0; background: none; color: var(--text-2); padding: .5rem; border-radius: 9px; cursor: pointer; }
   .seg button.on { background: var(--violet); color: #120b2b; font-weight: 600; }

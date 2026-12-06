@@ -46,6 +46,8 @@ Die einzelnen Schritte:
 | `pipeline/build_data.py` | Listen, Detail-Dateien, Suchindex. Deutsche Namen direkt über die Client-IDs, sonst über den englischen Wortlaut. |
 | `pipeline/build_icons.py` | Icons aus dem Client nach WebP. |
 | `pipeline/build_customizer.py` | Völker, Merkmale und erlaubte Werte für den Customizer. |
+| `pipeline/build_maps.py` | Gebietskarten (UI/Maps) nach WebP, für die Fundorte. |
+| `pipeline/build_models.py` | Charaktermodelle (M3) und Hauttexturen für die 3D-Vorschau im Customizer. |
 | `pipeline/wstex.py` | Liest WildStar-Texturen (`.tex`), auch das JPEG-artige Kompressionsformat. |
 | `pipeline/wslang.py` | Liest die Sprachdateien (`en-US.bin`, `de-DE.bin`). |
 
@@ -67,6 +69,15 @@ Ein Code ist Base64 über einen zlib-Strom aus 32-Bit-Werten: `0xF00D`, Version,
 Geschlecht, Fraktion (166 Dominion, 167 Verbannte), Anzahl Merkmale, Anzahl Gesichtsregler,
 dann Paare aus Merkmal und Wert. Die Gesichtsregler (Fließkommazahlen am Ende) sind aus
 der Struktur abgeleitet, aber noch nicht an einem echten Code mit Reglern geprüft.
+
+## 3D-Vorschau
+
+`build_models.py` liest aus jedem Volksmodell (`Art/Character/<Volk>/<Geschlecht>/*.m3`) nur die Geometrie
+(Positionen, UV, Indizes, Mesh-Gruppen) und schreibt sie nach `models/geo/`. Die Hauttexturen bleiben im
+Client-Format (`models/tex/*.tex`) und werden im Browser von `web/src/lib/wstex.js` entpackt. Der Browser
+setzt daraus pro Charakter einen Haut-Atlas zusammen (Regionen aus `ComponentRegionRect`, Masken aus
+`skinMaskMap`) und zeigt Körper, Gesicht, Haare und Hörner mit three.js. Noch nicht umgesetzt: Färbung über
+Farbverläufe (`itemColorSetId`, betrifft z. B. Hautfarben der Mordesh), Körperbau und Gesichtsregler.
 
 ## Rechtliches
 

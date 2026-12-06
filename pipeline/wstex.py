@@ -1,13 +1,14 @@
 """Decode WildStar .tex textures into PIL images.
 
 Formats seen in the client:
-  * 0/1 uncompressed BGRA,
+  * 0/1 uncompressed BGRA, 6 one 8-bit channel,
   * 13/14/15 DXT1/DXT3/DXT5,
   * format 0 with the "compressed" flag: a JPEG-like codec. Per 16x16 macroblock it stores
     4 luma blocks, 1 Co block, 1 Cg block (4:2:0) and 4 alpha blocks, Huffman-coded with the
     standard JPEG (Annex K) tables, MSB-first, no byte stuffing, DC predicted per layer.
     Quantisation is the standard JPEG table scaled by the per-layer quality in the header.
-    Colour is YCoCg.
+    Colour is YCoCg. Compression type 2 uses 8x8 macroblocks without subsampling, type 1
+    four plain layers (normal maps); see _decode_jpeg.
 
 Header (112 bytes): 'XFG\\0', version, width, height, depth, sides, mip count, format,
 compressed flag, compression type, 4x (quality, has default, default value), mip size count,
@@ -111,33 +112,45 @@ def _qt(base, q):
     return np.array([min(255, max(1, (b * s + 50) // 100)) for b in base], float).reshape(8, 8)
 
 
-def _decode_jpeg(data, w, h, quals):
+def _decode_jpeg(data, w, h, hdr, ctype):
+    """hdr: 4x (quality, has default, default). ctype 0: 16x16 macroblocks, 4 Y + Co + Cg (4:2:0) + 4 A;
+    ctype 2: 8x8, one block each of Y, Co, Cg, A; ctype 1: 8x8, four plain layers (luma tables,
+    used for normal maps). A layer with a default value is not stored."""
+    quals, defs, dval = hdr[0::3], hdr[1::3], hdr[2::3]
     br = _Bits(data)
-    mw, mh = (w + 15) // 16, (h + 15) // 16
-    planes = [np.zeros((mh * 16, mw * 16)), np.zeros((mh * 8, mw * 8)), np.zeros((mh * 8, mw * 8)), np.zeros((mh * 16, mw * 16))]
-    qts = [_qt(Q_LUMA, quals[0]), _qt(Q_CHROMA, quals[1]), _qt(Q_CHROMA, quals[2]), _qt(Q_LUMA, quals[3])]
-    tabs = [(DCL, ACL), (DCC, ACC), (DCC, ACC), (DCL, ACL)]
+    m = 16 if ctype == 0 else 8
+    mw, mh = (w + m - 1) // m, (h + m - 1) // m
+    sub = (1, 2, 2, 1) if ctype == 0 else (1, 1, 1, 1)
+    chroma = (False, True, True, False) if ctype in (0, 2) else (False,) * 4
+    planes = [np.full((mh * m // sub[i], mw * m // sub[i]), float(dval[i])) for i in range(4)]
+    qts = [_qt(Q_CHROMA if chroma[i] else Q_LUMA, quals[i]) for i in range(4)]
+    tabs = [(DCC, ACC) if chroma[i] else (DCL, ACL) for i in range(4)]
     pred = [0, 0, 0, 0]
     for my in range(mh):
         for mx in range(mw):
-            for li, nb in ((0, 4), (1, 1), (2, 1), (3, 4)):
-                for b in range(nb):
+            for li in range(4):
+                if defs[li]:
+                    continue
+                side = m // sub[li]
+                per = side // 8
+                for b in range(per * per):
                     co = _block(br, *tabs[li])
                     pred[li] += co[0]
                     co[0] = pred[li]
                     f = np.zeros(64)
                     f[ZIGZAG] = co
                     px = _C.T @ (f.reshape(8, 8) * qts[li]) @ _C + 128
-                    if nb == 4:
-                        y0, x0 = my * 16 + (b // 2) * 8, mx * 16 + (b % 2) * 8
-                    else:
-                        y0, x0 = my * 8, mx * 8
+                    y0, x0 = my * side + (b // per) * 8, mx * side + (b % per) * 8
                     planes[li][y0:y0 + 8, x0:x0 + 8] = px
-    y, a = planes[0], planes[3]
-    co = np.kron(planes[1], np.ones((2, 2))) - 128
-    cg = np.kron(planes[2], np.ones((2, 2))) - 128
-    t = y - cg
-    img = np.stack([t + co, y + cg, t - co, a], -1)[:h, :w]
+    if ctype == 1:
+        img = np.stack(planes, -1)[:h, :w]
+    else:
+        y, a = planes[0], planes[3]
+        k = np.ones((sub[1], sub[1]))
+        co = np.kron(planes[1], k) - 128
+        cg = np.kron(planes[2], k) - 128
+        t = y - cg
+        img = np.stack([t + co, y + cg, t - co, a], -1)[:h, :w]
     return Image.fromarray(np.clip(np.rint(img), 0, 255).astype(np.uint8), 'RGBA')
 
 
@@ -145,14 +158,17 @@ def load(data):
     """The largest mip of a .tex file as an RGBA PIL image."""
     if len(data) < 112 or data[:4] != b'XFG\x00':
         raise TexError('not a texture')
-    _, _ver, w, h, _depth, _sides, mips, fmt, compressed, _ctype = struct.unpack_from('<4s9I', data, 0)
+    _, _ver, w, h, _depth, _sides, mips, fmt, compressed, ctype = struct.unpack_from('<4s9I', data, 0)
     sizes = struct.unpack_from('<13I', data, 56)[:mips]
     if fmt == 0 and compressed:
         off = 112 + sum(sizes[:-1])
-        return _decode_jpeg(data[off:off + sizes[-1]], w, h, [data[40 + 3 * i] for i in range(4)])
+        return _decode_jpeg(data[off:off + sizes[-1]], w, h, data[40:52], ctype)
     if fmt in (0, 1):
         n = w * h * 4
         return Image.frombytes('RGBA', (w, h), data[len(data) - n:], 'raw', 'BGRA')
+    if fmt == 6:  # 8-bit, one channel (blend masks)
+        n = w * h
+        return Image.frombytes('L', (w, h), data[len(data) - n:]).convert('RGBA')
     if fmt in (13, 14, 15):
         four = {13: b'DXT1', 14: b'DXT3', 15: b'DXT5'}[fmt]
         bs = 8 if fmt == 13 else 16

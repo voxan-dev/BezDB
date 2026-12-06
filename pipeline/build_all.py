@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the whole data pipeline: client archives + Jabbithole dump -> web/public/{data,icons,maps}.
+"""Run the whole data pipeline: client archives + Jabbithole dump -> web/public/{data,icons,maps,models}.
 
 python3 pipeline/build_all.py \\
     --client "<WildStar>/Patch" \\
@@ -47,6 +47,8 @@ def main():
         run(py, '-I', unpack, 'extract', idx('ClientData'), 'UI/Assets/Docs/Sprites/*.xml', os.path.join(w, 'client'))
     if not os.path.isdir(os.path.join(w, 'client', 'UI', 'Maps')):
         run(py, '-I', unpack, 'extract', idx('ClientData'), 'UI/Maps/**', os.path.join(w, 'client'))
+    if not os.path.isdir(os.path.join(w, 'client', 'Art', 'Character')):
+        run(py, '-I', unpack, 'extract', idx('ClientData'), 'Art/Character/**', os.path.join(w, 'client'))
     if not os.path.isdir(os.path.join(w, 'lang')):
         run(py, '-I', unpack, 'extract', idx('ClientDataEN'), 'en-US.bin', os.path.join(w, 'lang'), '--flat')
         run(py, '-I', unpack, 'extract', idx('ClientDataDE'), 'de-DE.bin', os.path.join(w, 'lang'), '--flat')
@@ -66,6 +68,8 @@ def main():
         '--out', os.path.join(a.out, 'icons'))
     run(py, os.path.join(HERE, 'build_maps.py'), '--client', os.path.join(w, 'client'), '--jh', jh,
         '--out', os.path.join(a.out, 'maps'))
+    run(py, os.path.join(HERE, 'build_models.py'), '--client', os.path.join(w, 'client'), '--client-json', os.path.join(w, 'DB-json'),
+        '--out', os.path.join(a.out, 'models'))
     print('done:', data)
 
 
