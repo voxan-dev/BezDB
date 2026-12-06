@@ -11,7 +11,7 @@ Reads the models and their textures straight from the client archive (no unpacki
   decor:       HousingDecorInfo.creature2IdActiveProp (creature) or jabbithole hookassetid /
                HousingDecorInfo.hookAssetId -> HookAsset.asset
   hoverboard:  game_preview_hoverboard_item_id -> ItemDisplay (objectModel, skinColorMap)
-  item:        Item2.itemDisplayId -> ItemDisplay.objectModel (objectTexture0/1 for
+  item:        Item2.itemDisplayId (or ItemDisplaySourceEntry) -> ItemDisplay.objectModel (objectTexture0/1 for
                modelTextureIdObject00/01)
 M3 textures (+0x1c0, 32 bytes each): u16 slot (0xffff fixed, else replaceable by a display's
 texture with that modelTextureId), u16 kind (0 colour, 1 normal), ..., +0x10 u64 path length
@@ -71,7 +71,13 @@ def main():
     ap.add_argument('--client-json', required=True)
     ap.add_argument('--jh', required=True)
     ap.add_argument('--out', required=True)
+    ap.add_argument('--lang', help='folder with en-US.bin / de-DE.bin (/ fr-FR.bin) for mount item names')
     a = ap.parse_args()
+    import wslang
+    lang = {}
+    for k, f in (('en', 'en-US.bin'), ('de', 'de-DE.bin'), ('fr', 'fr-FR.bin')):
+        p = os.path.join(a.lang, f) if a.lang else ''
+        lang[k] = wslang.read(p) if p and os.path.exists(p) else {}
     spec = importlib.util.spec_from_file_location('unpack', a.unpack)
     up = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(up)
@@ -136,9 +142,25 @@ def main():
     disp = {r['ID']: r for r in table(db, 'ItemDisplay')}
     items = {r['ID']: r for r in table(db, 'Item2')}
 
+    # items without their own display (most weapons): ItemDisplaySourceEntry by itemSourceId,
+    # item2TypeId and level range
+    source = {}
+    for r in table(db, 'ItemDisplaySourceEntry'):
+        source.setdefault((r['itemSourceId'], r['item2TypeId']), []).append(r)
+
+    def display_of(it):
+        if it['itemDisplayId']:
+            return disp.get(it['itemDisplayId'])
+        rows = source.get((it.get('itemSourceId'), it.get('item2TypeId')), [])
+        lvl = it.get('powerLevel') or it.get('requiredItemLevel') or 0
+        for r in sorted(rows, key=lambda r: (not (r['itemMinLevel'] <= lvl <= r['itemMaxLevel']), r['ID'])):
+            if r['itemDisplayId'] and disp.get(r['itemDisplayId']):
+                return disp[r['itemDisplayId']]
+        return None
+
     def item_model(gid):
         it = items.get(int(gid or 0))
-        d = disp.get(it['itemDisplayId']) if it else None
+        d = display_of(it) if it else None
         if d and d['objectModel']:
             tex = {d['modelTextureIdObject%02d' % k]: d['objectTexture%d' % k] for k in range(2)
                    if d.get('modelTextureIdObject%02d' % k) and d.get('objectTexture%d' % k)}
@@ -150,9 +172,43 @@ def main():
         d = disp.get(int(did or 0))
         if d and d['objectModel']:
             want['mounts'][int(jid)] = (d['objectModel'], {'*': d['skinColorMap']} if d['skinColorMap'] else {}, [])
+    # mount items: ItemSpecial.spell4IdOnActivate -> effect 125 (unlock mount, dataBits00 = mount spell)
+    # -> effect 36 (summon mount: dataBits00 Creature2, dataBits04 hoverboard ItemDisplay)
+    effects = {}
+    for e in table(db, 'Spell4Effects'):
+        effects.setdefault(e['spellId'], []).append(e)
+    special = {r['ID']: r for r in table(db, 'ItemSpecial')}
+
+    def board(did):
+        d = disp.get(int(did or 0))
+        if d and d['objectModel']:
+            return d['objectModel'], {'*': d['skinColorMap']} if d['skinColorMap'] else {}, []
+        return None
+
+    def mount_item(gid):
+        it = items.get(int(gid or 0))
+        sp = special.get(it['itemSpecialId00']) if it else None
+        for e in effects.get(sp['spell4IdOnActivate'], []) if sp else []:
+            if e['effectType'] != 125:
+                continue
+            for e2 in effects.get(e['dataBits00'], []):
+                if e2['effectType'] == 36:
+                    return board(e2['dataBits04']) if e2.get('dataBits04') else creature(e2['dataBits00'])
+        return None
+
     for jid, gid in jh.execute('select id, game_id from items'):
-        if (m := item_model(gid)):
+        if (m := item_model(gid) or mount_item(gid)):
             want['items'][int(jid)] = m
+    # every mount item of the client (Jabbithole lacks the later ones): by game id, with names
+    want['mountitems'] = {}
+    mount_list = []
+    for gid in sorted(items):
+        if (m := mount_item(gid)):
+            want['mountitems'][gid] = m
+            it = items[gid]
+            mount_list.append({'id': gid, 'n': lang['en'].get(it['localizedTextIdName']), 'nd': lang['de'].get(it['localizedTextIdName']),
+                               'nf': lang['fr'].get(it['localizedTextIdName']),
+                               'i': (it.get('buttonIcon') or '').split(':')[-1].lower() or None, 'q': it.get('itemQualityId')})
 
     index_out = {k: {} for k in want}
     done, failed, texdone = {}, 0, {}
@@ -195,7 +251,8 @@ def main():
                         tex = []
                         for ci in cols:
                             if ci is None:
-                                tex.append(None)
+                                # no colour texture of its own: a hoverboard's display colour
+                                tex.append(tex_file(over['*']) if over.get('*') else None)
                                 continue
                             slot, _, p = texs[ci]
                             # '*': the display's colour replaces every replaceable colour texture
@@ -215,6 +272,8 @@ def main():
     archive.close()
     with open(os.path.join(out, 'index.json'), 'w') as fh:
         json.dump(index_out, fh, separators=(',', ':'))
+    with open(os.path.join(out, 'mountitems.json'), 'w', encoding='utf-8') as fh:
+        json.dump([m for m in mount_list if m['id'] in index_out['mountitems']], fh, ensure_ascii=False, separators=(',', ':'))
     print('objects:', {k: len(v) for k, v in index_out.items()}, 'models', sum(done.values()), 'failed', failed,
           'textures', sum(1 for v in texdone.values() if v))
 

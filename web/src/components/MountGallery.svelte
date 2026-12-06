@@ -1,0 +1,56 @@
+<script>
+  // every mount item of the client (objects/mountitems.json, pipeline/build_objects.py) with its 3D model
+  import { app, nm } from '../lib/state.svelte.js';
+  import Icon from './Icon.svelte';
+  import ModelView from './ModelView.svelte';
+
+  const de = $derived(app.lang === 'de');
+  let list = $state(null);
+  let q = $state('');
+  let sel = $state(null);
+  fetch('objects/mountitems.json').then((r) => (r.ok ? r.json() : [])).then((d) => {
+    // one entry per name: provisionary licences and packages repeat a mount
+    const seen = new Set();
+    list = d.filter((m) => m.n && !seen.has(m.n) && seen.add(m.n));
+    sel = list[0]?.id ?? null;
+  }).catch(() => (list = []));
+  const shown = $derived((list || []).filter((m) => !q || nm(m).toLowerCase().includes(q.toLowerCase()) || (m.n || '').toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => nm(a).localeCompare(nm(b))));
+  const cur = $derived(list?.find((m) => m.id === sel));
+</script>
+
+<div class="page">
+  <nav class="crumbs"><a href="#/">BezDB</a><span>/</span><a href="#/mounts">{de ? 'Reittiere' : 'Mounts'}</a></nav>
+  <h1>{de ? 'Alle Reittiere (3D)' : 'All mounts (3D)'}</h1>
+  <p class="muted">{de ? 'Alle Reittier-Gegenstände aus dem Spielclient, auch die nach Jabbithole erschienenen.' : 'Every mount item in the game client, including those released after Jabbithole.'}
+    {list ? list.length : ''}</p>
+  <div class="wrap">
+    <aside class="card">
+      <input type="search" placeholder={de ? 'Suchen …' : 'Search …'} bind:value={q} />
+      <ul>
+        {#each shown as m (m.id)}
+          <li><button class:on={m.id === sel} onclick={() => (sel = m.id)}><Icon name={m.i} size={28} q={m.q} /><span>{nm(m)}</span></button></li>
+        {/each}
+      </ul>
+    </aside>
+    <div class="view">
+      {#if cur}
+        <h2 class="q{cur.q}">{nm(cur)} <span class="muted id">#{cur.id}</span></h2>
+        {#key sel}<ModelView kind="mountitems" id={sel} />{/key}
+      {/if}
+    </div>
+  </div>
+</div>
+
+<style>
+  .wrap { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 1rem; align-items: start; }
+  @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; } }
+  aside { padding: .8rem; }
+  input { width: 100%; box-sizing: border-box; padding: .5rem .7rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); }
+  ul { list-style: none; margin: .6rem 0 0; padding: 0; max-height: 70vh; overflow: auto; }
+  li button { display: flex; gap: .55rem; align-items: center; width: 100%; text-align: left; background: none; border: 0; color: var(--text-2); padding: .3rem .4rem; border-radius: 7px; cursor: pointer; font: inherit; }
+  li button:hover { background: var(--surface-2); }
+  li button.on { background: var(--surface-3); color: var(--text); }
+  h2 { margin: 0 0 .6rem; }
+  .id { font-size: .8rem; font-weight: 400; }
+</style>

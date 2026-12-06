@@ -258,6 +258,7 @@ export const TYPES = {
 
 export const TOOLS = {
   customizer: { group: 'tools', de: 'Charakter-Customizer', en: 'Character customizer' },
+  allmounts: { group: 'database', de: 'Alle Reittiere (3D)', en: 'All mounts (3D)' },
 };
 
 /** Item list shows these links in the home grid next to the main entry. */

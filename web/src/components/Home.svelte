@@ -19,6 +19,7 @@
     mounts: 'M3 16h18l-3-6H9L7 6H4zM6 19a2 2 0 1 0 0-1M18 19a2 2 0 1 0 0-1', flairs: 'M12 2l2.5 6.5L21 9l-5 4.5 1.5 6.5-5.5-3.5L6.5 20 8 13.5 3 9l6.5-.5z',
     decor: 'M4 20V10l8-6 8 6v10zM9 20v-6h6v6', enhancements: 'M3 20h18M5 20V9l7-5 7 5v11M12 9v6M9 12h6', skies: 'M6 18a4 4 0 0 1 0-8 6 6 0 0 1 11.6-1.5A4.5 4.5 0 0 1 18 18z',
     customizer: 'M12 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM3 22c0-5 4-8 9-8s9 3 9 8',
+    allmounts: 'M3 16h18l-3-6H9L7 6H4zM6 19a2 2 0 1 0 0-1M18 19a2 2 0 1 0 0-1',
   };
   const entries = (g) => [...Object.entries(TYPES), ...Object.entries(TOOLS)].filter(([, v]) => v.group === g);
 </script>

@@ -7,6 +7,7 @@
   import ListPage from './components/ListPage.svelte';
   import DetailPage from './components/DetailPage.svelte';
   import Customizer from './components/Customizer.svelte';
+  import MountGallery from './components/MountGallery.svelte';
 
   const parts = $derived(app.route.parts);
   const type = $derived(parts[0]);
@@ -14,7 +15,7 @@
 
   $effect(() => {
     const ty = TYPES[type];
-    document.title = (ty ? L(ty) + ' · ' : type === 'customizer' ? L(TOOLS.customizer) + ' · ' : '') + 'BezDB';
+    document.title = (ty ? L(ty) + ' · ' : TOOLS[type] ? L(TOOLS[type]) + ' · ' : '') + 'BezDB';
   });
 </script>
 
@@ -56,6 +57,8 @@
     <Home />
   {:else if type === 'customizer'}
     <Customizer />
+  {:else if type === 'allmounts'}
+    <MountGallery />
   {:else if TYPES[type] && parts[1]}
     {#key type + parts[1]}<DetailPage {type} id={parts[1]} />{/key}
   {:else if TYPES[type]}

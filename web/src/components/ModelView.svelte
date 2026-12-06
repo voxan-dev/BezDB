@@ -54,9 +54,19 @@
     const mats = maps.map((m) => new THREE.MeshStandardMaterial({ map: m, color: m ? 0xffffff : 0x8a8580, roughness: 0.7, metalness: 0.05, side: THREE.DoubleSide }));
     if (!mats.length) mats.push(new THREE.MeshStandardMaterial({ color: 0x8a8580 }));
     const idx2 = [], geo = new THREE.BufferGeometry();
+    // double-sided props repeat each triangle with the opposite winding: their normals would cancel
+    // out to zero (black), so each triangle is kept once (the material draws both sides anyway)
+    const seen = new Set();
     for (const [start, count, mat] of meta.subs) {
-      geo.addGroup(idx2.length, count, Math.min(mat, mats.length - 1));
-      for (let k = start; k < start + count; k++) idx2.push(all[k]);
+      const first = idx2.length;
+      for (let k = start; k + 2 < start + count; k += 3) {
+        const a = all[k], b = all[k + 1], c = all[k + 2];
+        const key = [a, b, c].sort((x, y) => x - y).join(',');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        idx2.push(a, b, c);
+      }
+      geo.addGroup(first, idx2.length - first, Math.min(mat, mats.length - 1));
     }
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
