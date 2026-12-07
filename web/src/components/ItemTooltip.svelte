@@ -1,108 +1,95 @@
 <script>
-  // An item tooltip laid out like the one in the game: name, type line, primary values, stats, binding, requirements, price.
-  import Icon from './Icon.svelte';
+  // The item tooltip as the game draws it (UI/ToolTips/ToolTips.lua + ToolTipsForms.xml): frame, quality header and
+  // rarity bar come from the client art (ui/tooltip/*.webp, built by pipeline/build_tooltip.py), colours from
+  // ApolloColors.xml, helper order and colours from the tooltip addon.
   import Money from './Money.svelte';
   import { app, nm } from '../lib/state.svelte.js';
-  import { num, L } from '../lib/i18n.js';
-  import { QUALITY } from '../lib/types.js';
+  import { num } from '../lib/i18n.js';
 
   let { d, lookups } = $props();
+  // the game's headline font, from the client (relative URL so the site works from any folder)
+  if (typeof document !== 'undefined' && ![...document.fonts].some((f) => f.family === 'WS Header')) {
+    const f = new FontFace('WS Header', 'url(ui/fonts/CubeOffcCond.ttf)');
+    document.fonts.add(f); f.load().catch(() => {});
+  }
   const de = $derived(app.lang === 'de');
+  const SPR = ['Silver', 'Silver', 'White', 'Green', 'Blue', 'Purple', 'Orange', 'Pink']; // eQuality 1-7
+  const QCOL = ['#7d7d7d', '#7d7d7d', '#ffffff', '#a7e065', '#67a8e1', '#7133ff', '#ffad5c', '#e167a8'];
+  const q = $derived(Math.min(7, Math.max(1, d.quality || 1)));
+  const spr = (k) => `url("ui/tooltip/sprTooltip_${k}.webp")`;
   const lk = (table, v) => { const o = lookups?.[table]?.[v]; return o ? nm(o) : null; };
-  const n0 = (v) => num(Math.floor(v)); // the game shows whole numbers
+  const n0 = (v) => num(Math.floor(v));
   const attr = (a) => nm(lookups?.attributes?.[a.a]) || '#' + a.a;
-  const primary = $derived((d.attrs || []).filter((a) => a.innate));
-  const secondary = $derived((d.attrs || []).filter((a) => !a.innate));
-  const typeLine = $derived(lk('item_types', d.item_type_id) || lk('item_categories', d.item_category_id));
+  const innate = $derived((d.attrs || []).filter((a) => a.innate));
+  const budget = $derived((d.attrs || []).filter((a) => !a.innate));
+  const typeName = $derived(lk('item_types', d.item_type_id) || lk('item_categories', d.item_category_id) || '');
   const slot = $derived(lk('item_slots', d.item_slot_id));
   const flavor = $derived(String((de && d.fd) || d.flavor || '').replace(/<[^>]+>/g, '').replace(/\\n/g, '\n').trim());
-  const bind = $derived(d.binds_on === 1 ? (de ? 'Beim Aufheben gebunden' : 'Bind on pickup') : d.binds_on === 2 ? (de ? 'Beim Ausrüsten gebunden' : 'Bind on equip') : null);
-  const hasBody = $derived(d.weapon_damage_min || d.cached_armor_value || d.weapon_power || primary.length || secondary.length);
+  const bind = $derived(d.binds_on === 1 ? (de ? 'Beim Aufheben gebunden' : 'Bind on Pickup') : d.binds_on === 2 ? (de ? 'Beim Ausrüsten gebunden' : 'Bind on Equip') : null);
+  const armorInnate = $derived(innate.some((a) => /armor|rüstung/i.test(attr(a))));
+  const hasInnate = $derived(d.weapon_damage_min || (d.cached_armor_value && !armorInnate) || innate.length);
 </script>
 
-<div class="tt q{d.quality || 1}">
-  <div class="top">
-    <Icon name={d.i} size={52} q={d.quality} />
-    <div class="tn">
+<div class="tt" style="--qc:{QCOL[q]}; --bg:{spr('Base')}; --frame:{spr('SquareFrame_' + SPR[q])}; --head:{spr('Header_' + SPR[q])}; --bar:{spr('RarityBar_' + SPR[q])}; --line:{spr('HorzDividerLine')}">
+  <div class="frame" aria-hidden="true"></div>
+  <div class="items">
+    <div class="header">
       <div class="name">{nm(d)}</div>
-      <div class="kind">
-        {#if d.quality && QUALITY[d.quality]}<span class="ql">{L(QUALITY[d.quality])}</span>{/if}
-        {#if typeLine}<span>{typeLine}</span>{/if}
-      </div>
+      {#if typeName}<div class="types">{typeName}</div>{/if}
+      <div class="bar" aria-hidden="true"></div>
     </div>
+
+    <div class="basic">
+      {#if d.effective_level}<div>{de ? 'Gegenstandsstufe' : 'Item Level'} {d.effective_level}</div>{/if}
+      {#if bind}<div>{bind}</div>{/if}
+      {#if d.is_unique}<div>{de ? 'Einzigartig' : 'Unique'}</div>{/if}
+      {#if d.required_level}<div>{de ? 'Benötigt Stufe' : 'Requires Level'} {d.required_level}</div>{/if}
+      {#if d.stacks > 1}<div>{de ? 'Stapel' : 'Stack'}: {d.stacks}</div>{/if}
+      {#if slot}<div>{de ? 'Platz' : 'Slot'}: {slot}</div>{/if}
+    </div>
+    {#if d.classes?.length}<div class="green">{de ? 'Klassen' : 'Classes'}: {d.classes.map(nm).join(', ')}</div>{/if}
+
+    {#if hasInnate}
+      <div class="sep" aria-hidden="true"></div>
+      {#if d.weapon_damage_min}<div class="innate">{num(d.weapon_damage_min)} – {num(d.weapon_damage_max)} {de ? 'Waffenschaden' : 'Weapon Damage'}</div>{/if}
+      {#if d.cached_armor_value && !armorInnate}<div class="innate">{num(d.cached_armor_value)} {de ? 'Rüstung' : 'Armor'}</div>{/if}
+      {#each innate as a}<div class="innate">{n0(a.v)} {attr(a)}</div>{/each}
+    {/if}
+    {#each budget as a}<div class="budget">{n0(a.v)} {attr(a)}</div>{/each}
+    {#if d.has_random_attribute}<div class="budget dim">{de ? '+ zufällige Werte' : '+ random stats'}</div>{/if}
+    {#if d.power}<div class="budget dim">{de ? 'Macht' : 'Power'} {num(d.power)}</div>{/if}
+
+    {#if flavor}<div class="flavor">{flavor}</div>{/if}
+
+    {#if d.durability || d.sold_for_amount}
+      <div class="mon">
+        {#if d.durability}<div class="cyan">{de ? 'Haltbarkeit' : 'Durability'}: {d.durability}/{d.durability}</div>{/if}
+        {#if d.sold_for_amount}<div class="sell"><span>{de ? 'Verkaufspreis' : 'Sell Price'}</span><Money v={d.sold_for_amount} cu={d.sold_for_currency} /></div>{/if}
+      </div>
+    {/if}
   </div>
-
-  {#if slot || d.effective_level || d.power}
-    <div class="row meta">
-      <span>{slot || ''}</span>
-      <span>
-        {#if d.effective_level}{de ? 'Gegenstandsstufe' : 'Item level'} <b>{d.effective_level}</b>{/if}
-        {#if d.power}<span class="pw">{de ? 'Macht' : 'Power'} <b>{num(d.power)}</b></span>{/if}
-      </span>
-    </div>
-  {/if}
-
-  {#if hasBody}
-    <div class="sep"></div>
-    {#if d.weapon_damage_min}
-      <div class="big"><b>{num(d.weapon_damage_min)} – {num(d.weapon_damage_max)}</b> {de ? 'Waffenschaden' : 'Weapon damage'}</div>
-    {/if}
-    {#if d.cached_armor_value && !primary.some((a) => /armor|rüstung/i.test(attr(a)))}
-      <div class="big"><b>{num(d.cached_armor_value)}</b> {de ? 'Rüstung' : 'Armor'}</div>
-    {/if}
-    {#if d.weapon_power}
-      <div class="big"><b>{num(d.weapon_power)}</b> {de ? 'Angriffskraft' : 'Assault power'}</div>
-    {/if}
-    {#each primary as a}<div class="big"><b>{n0(a.v)}</b> {attr(a)}</div>{/each}
-    {#if secondary.length}
-      <div class="stats">
-        {#each secondary as a}<div class="st"><span class="plus">+{n0(a.v)}</span> {attr(a)}</div>{/each}
-      </div>
-    {/if}
-    {#if d.has_random_attribute}<div class="note">{de ? 'Zusätzliche Werte werden beim Erhalt zufällig bestimmt.' : 'Additional stats are rolled when obtained.'}</div>{/if}
-  {/if}
-
-  {#if bind || d.is_unique || d.classes?.length || d.required_level || d.durability}
-    <div class="sep"></div>
-    {#if bind}<div class="line">{bind}</div>{/if}
-    {#if d.is_unique}<div class="line">{de ? 'Einzigartig' : 'Unique'}</div>{/if}
-    {#if d.classes?.length}<div class="line">{de ? 'Klassen' : 'Classes'}: {d.classes.map(nm).join(', ')}</div>{/if}
-    {#if d.required_level}<div class="line">{de ? 'Benötigt Stufe' : 'Requires level'} {d.required_level}</div>{/if}
-    {#if d.durability}<div class="line dim">{de ? 'Haltbarkeit' : 'Durability'} {d.durability} / {d.durability}</div>{/if}
-  {/if}
-
-  {#if flavor}<div class="sep"></div><p class="flavor">„{flavor}“</p>{/if}
-
-  {#if d.sold_for_amount}
-    <div class="sep"></div>
-    <div class="row sell"><span>{de ? 'Verkaufswert' : 'Sell price'}</span><Money v={d.sold_for_amount} cu={d.sold_for_currency} /></div>
-  {/if}
 </div>
 
 <style>
-  .tt { --qc: var(--q1); position: relative; width: 100%; max-width: 420px; margin-top: 1rem; padding: .9rem 1rem 1rem; font-size: .92rem; line-height: 1.45;
-    background: linear-gradient(180deg, #121c26, #0b1118 60%); border: 1px solid color-mix(in srgb, var(--qc) 70%, #000);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, .7), 0 0 24px -6px color-mix(in srgb, var(--qc) 45%, transparent), var(--shadow); border-radius: 3px; }
-  .tt::before { content: ''; position: absolute; inset: 0 0 auto; height: 2px; background: var(--qc); }
-  .q2 { --qc: var(--q2); } .q3 { --qc: var(--q3); } .q4 { --qc: var(--q4); } .q5 { --qc: var(--q5); } .q6 { --qc: var(--q6); } .q7 { --qc: var(--q7); }
-  .top { display: flex; gap: .8rem; align-items: center; }
-  .tn { min-width: 0; }
-  .name { color: var(--qc); font-weight: 700; font-size: 1.12rem; line-height: 1.2; }
-  .kind { display: flex; flex-wrap: wrap; gap: .1rem .6rem; color: #9fb1c4; font-size: .82rem; margin-top: .15rem; }
-  .ql { color: var(--qc); }
-  .row { display: flex; justify-content: space-between; gap: 1rem; }
-  .meta { margin-top: .6rem; color: #9fb1c4; font-size: .82rem; }
-  .meta b { color: #e8eef5; font-weight: 600; }
-  .pw { margin-left: .8rem; }
-  .sep { height: 1px; margin: .6rem 0; background: linear-gradient(90deg, transparent, #2a3a4c 15%, #2a3a4c 85%, transparent); }
-  .big { color: #c9d6e3; font-size: 1rem; }
-  .big b { color: #fff; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-right: .25rem; }
-  .stats { margin-top: .35rem; display: grid; gap: .1rem; }
-  .st { color: #d8e2ec; }
-  .plus { color: #6fe08a; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .note { margin-top: .35rem; color: #7f93a8; font-size: .8rem; font-style: italic; }
-  .line { color: #d8e2ec; }
-  .dim { color: #8ea2b6; }
-  .flavor { margin: 0; color: #e6c56e; font-style: italic; white-space: pre-line; }
-  .sell { color: #9fb1c4; font-size: .85rem; align-items: center; }
+  .tt { position: relative; width: 320px; max-width: 100%; margin-top: 1rem; padding: 6px 2px 16px;
+    font: 13px/1.35 "Segoe UI", system-ui, sans-serif; color: #39b5d4;
+    border: 12px solid transparent; border-image: var(--bg) 12 fill / 12px stretch; }
+  .frame { position: absolute; inset: -8px; pointer-events: none; border: 15px solid transparent; border-image: var(--frame) 15 / 15px stretch; }
+  .items { position: relative; }
+  .header { position: relative; margin: -14px -14px 6px; padding: 22px 26px 18px; text-align: left;
+    border: 30px solid transparent; border-width: 30px 50px; border-image: var(--head) 30 50 fill / 30px 50px stretch; padding: 0; min-height: 74px;
+    display: flex; flex-direction: column; justify-content: center; }
+  .name { font: 600 19px/1.1 'WS Header', 'Bahnschrift', 'Arial Narrow', sans-serif; color: var(--qc); margin: -14px -22px 0; }
+  .types { color: var(--qc); font-size: 12px; margin: 4px -22px 0; opacity: .95; }
+  .bar { height: 8px; margin: 5px -18px -12px; background: var(--bar) center / 100% 100% no-repeat; }
+  .basic { padding: 2px 12px 0; }
+  .green { color: #42da00; padding: 0 12px; }
+  .sep { height: 2px; margin: 9px 9px; background: var(--line) center / 100% 100% no-repeat; }
+  .innate { font: 600 15px/1.35 'WS Header', 'Bahnschrift', 'Arial Narrow', sans-serif; color: #31fcf6; padding: 0 12px; font-variant-numeric: tabular-nums; }
+  .budget { color: #39b5d4; padding: 0 12px; font-variant-numeric: tabular-nums; }
+  .dim { opacity: .75; }
+  .flavor { color: #9aaea3; padding: 10px 17px 0; white-space: pre-line; }
+  .mon { padding: 10px 12px 0; }
+  .cyan { color: #418c80; }
+  .sell { display: flex; justify-content: space-between; align-items: center; color: #39b5d4; margin-top: 2px; }
 </style>
