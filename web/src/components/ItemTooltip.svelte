@@ -9,14 +9,15 @@
   let { d, lookups } = $props();
   // the game's headline font, from the client (relative URL so the site works from any folder)
   if (typeof document !== 'undefined' && ![...document.fonts].some((f) => f.family === 'WS Header')) {
-    const f = new FontFace('WS Header', 'url(ui/fonts/CubeOffcCond.ttf)');
+    const f = new FontFace('WS Header', `url(${new URL('ui/fonts/CubeOffcCond.ttf', document.baseURI).href})`);
     document.fonts.add(f); f.load().catch(() => {});
   }
   const de = $derived(app.lang === 'de');
   const SPR = ['Silver', 'Silver', 'White', 'Green', 'Blue', 'Purple', 'Orange', 'Pink']; // eQuality 1-7
   const QCOL = ['#7d7d7d', '#7d7d7d', '#ffffff', '#a7e065', '#67a8e1', '#7133ff', '#ffad5c', '#e167a8'];
   const q = $derived(Math.min(7, Math.max(1, d.quality || 1)));
-  const spr = (k) => `url("ui/tooltip/sprTooltip_${k}.webp")`;
+  // absolute URLs: a relative url() inside a CSS variable resolves against the stylesheet (assets/), not the page
+  const spr = (k) => `url("${new URL(`ui/tooltip/sprTooltip_${k}.webp`, document.baseURI).href}")`;
   const lk = (table, v) => { const o = lookups?.[table]?.[v]; return o ? nm(o) : null; };
   const n0 = (v) => num(Math.floor(v));
   const attr = (a) => nm(lookups?.attributes?.[a.a]) || '#' + a.a;
