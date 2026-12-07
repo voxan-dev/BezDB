@@ -241,7 +241,7 @@
 </div>
 
 <style>
-  .head { display: flex; align-items: baseline; gap: 1rem; margin: 2rem 0 1rem; }
+  .head { display: flex; align-items: baseline; gap: 1rem; margin: 1rem 0 .7rem; }
   h1 { margin: 0; font-size: 2rem; letter-spacing: .05em; text-transform: uppercase; font-weight: 700; }
   .total { color: var(--muted); font-variant-numeric: tabular-nums; }
   .filters { display: flex; flex-wrap: wrap; gap: .8rem 1rem; align-items: flex-end; padding: 1rem; margin-bottom: 1rem; }

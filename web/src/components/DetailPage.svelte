@@ -151,6 +151,7 @@
   const raw = $derived(d ? Object.entries(d).filter(([k, v]) => !RAW_SKIP.has(k) && !k.endsWith('N') && (typeof v !== 'object' || v === null)) : []);
   const contractRewards = $derived(extra && d ? extra.filter((r) => r.ctype === d.contract_type) : []);
   const otherName = $derived(d && (app.lang === 'de' ? (d.nd && d.nd !== d.n ? d.n : null) : d.nd && d.nd !== d.n ? d.nd : null));
+  const asideShow = $derived(d && ((d.attrs?.length && type !== 'items') || d.coords?.length));
   const hasModel = ['mounts', 'pets', 'decor', 'items'].includes(type);
   const leadEntry = $derived(texts.find(([l]) => !l));
   const lead = $derived(leadEntry?.[1]);
@@ -175,31 +176,43 @@
 {:else if d === null}
   <div class="page"><p>{t('notFound')}</p></div>
 {:else}
-  <section class="hero" class:withmodel={hasModel} style="--qc: {d.quality ? `var(--q${d.quality})` : 'var(--accent)'}">
+  <section class="hero" class:withmodel={facts.length} style="--qc: {d.quality ? `var(--q${d.quality})` : 'var(--accent)'}">
     <nav class="crumbs"><a href="#/">Datacube</a><span>/</span><a href="#/{type}">{L(T)}</a></nav>
+    <div class="hero-top">
+        <div class="band">
+        {#if d.i || (T.icon && !d.shots?.length)}<Icon name={d.i} size={64} q={d.quality} />{/if}
+        <div class="title">
+          <h1>{nm(d) || '—'}</h1>
+          <p class="sub">
+            <span>{L(T.one)}</span>
+            {#if d.quality && QUALITY[d.quality]}<span class={'q' + d.quality}>{L(QUALITY[d.quality])}</span>{/if}
+            {#if otherName}<span class="alt">{otherName}</span>{/if}
+          </p>
+        </div>
+      </div>
+    </div>
     <div class="hero-in">
       <div class="hl">
-        <div class="band">
-          {#if d.i || (T.icon && !d.shots?.length)}<Icon name={d.i} size={64} q={d.quality} />{/if}
-          <div class="title">
-            <h1>{nm(d) || '—'}</h1>
-            <p class="sub">
-              <span>{L(T.one)}</span>
-              {#if d.quality && QUALITY[d.quality]}<span class={'q' + d.quality}>{L(QUALITY[d.quality])}</span>{/if}
-              {#if otherName}<span class="alt">{otherName}</span>{/if}
-            </p>
-          </div>
-        </div>
         {#if type === 'items'}<ItemTooltip {d} {lookups} />
         {:else if lead}<p class="lead">{lead}</p>{/if}
-        {#if chips.length && type !== 'items'}
+        {#if false}
           <div class="chips">
             {#each chips as [label, v]}<div class="kv"><span>{L(label)}</span><b>{@render val(v)}</b></div>{/each}
           </div>
         {/if}
+        {#if hasModel}{#await import('./ModelView.svelte') then M}<M.default kind={type} {id} bare />{/await}{/if}
       </div>
-      {#if hasModel}
-        <div class="hr">{#await import('./ModelView.svelte') then M}<M.default kind={type} {id} bare />{/await}</div>
+      {#if facts.length}
+        <div class="hr">
+          {#if facts.length}
+            <section class="card facts">
+              <h2>{t('facts')}</h2>
+              <dl>
+                {#each facts as [label, v]}<dt>{L(label)}</dt><dd>{@render val(v)}</dd>{/each}
+              </dl>
+            </section>
+          {/if}
+        </div>
       {/if}
     </div>
   </section>
@@ -209,16 +222,8 @@
       <div class="shots">{#each d.shots as s}<Icon name={s} size={180} />{/each}</div>
     {/if}
 
-    <div class="layout">
-      <aside>
-        {#if facts.length}
-          <section class="card facts">
-            <h2>{t('facts')}</h2>
-            <dl>
-              {#each facts as [label, v]}<dt>{L(label)}</dt><dd>{@render val(v)}</dd>{/each}
-            </dl>
-          </section>
-        {/if}
+    <div class="layout" class:single={!asideShow}>
+      {#if asideShow}<aside>
         {#if d.attrs?.length && type !== 'items'}
           <section class="card">
             <h2>{app.lang === 'de' ? 'Werte' : 'Stats'}</h2>
@@ -234,13 +239,7 @@
         {#if d.coords?.length}
           <section class="card"><h2>{t('locations')}</h2><Coords points={d.coords} map={d.map} /></section>
         {/if}
-        {#if raw.length}
-          <details class="card raw">
-            <summary>{t('raw')}</summary>
-            <dl>{#each raw as [k, v]}<dt>{k}</dt><dd>{String(v)}</dd>{/each}</dl>
-          </details>
-        {/if}
-      </aside>
+      </aside>{/if}
 
       <div class="content">
         {#each rest as [label, v]}
@@ -262,6 +261,12 @@
             <RefTable items={contractRewards.filter((r) => r.item).map((r) => ({ ...r.item, tier: r.tier, a: r.a }))} kind="rewards" {lookups} />
           </section>
         {/if}
+        {#if raw.length}
+          <details class="card raw">
+            <summary>{t('raw')}</summary>
+            <dl>{#each raw as [k, v]}<dt>{k}</dt><dd>{String(v)}</dd>{/each}</dl>
+          </details>
+        {/if}
       </div>
     </div>
   </div>
@@ -270,11 +275,16 @@
 <style>
   .hero { background: linear-gradient(180deg, color-mix(in srgb, var(--qc) 15%, #0a0b0d) 0%, #0b0c0e 70%, var(--bg)); border-bottom: 1px solid var(--line); }
   .hero-in { max-width: var(--maxw); margin: 0 auto; padding: 0 1.25rem 1.6rem; display: grid; gap: 1.5rem; align-items: start; }
-  .withmodel .hl { padding-top: 1.5rem; }
-  .withmodel .hero-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
-  .withmodel .hero-in:has(:global(.mv.hidden)) { grid-template-columns: 1fr; }
+  .withmodel .hero-in { grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); }
+  .hl { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: flex-start; min-width: 0; }
+  .hl > :global(*) { min-width: 0; }
+  .hl > .lead { flex-basis: 100%; }
+  .hl > :global(.mv) { flex: 1 1 360px; }
+  .hr { display: grid; gap: 1rem; align-content: start; }
+  .hr .facts { background: rgba(10, 11, 13, .75); }
   .hr { min-width: 0; }
-  .crumbs { max-width: var(--maxw); margin: 0 auto; display: flex; gap: .5rem; padding: 1.2rem 1.25rem .9rem; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .hero-top { max-width: var(--maxw); margin: 0 auto; padding: 0 1.25rem 1rem; }
+  .crumbs { max-width: var(--maxw); margin: 0 auto; display: flex; gap: .5rem; padding: .7rem 1.25rem .7rem; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
   .crumbs a { color: var(--text-2); }
   .band { display: flex; align-items: center; gap: 1rem; padding: .75rem 1rem; border-left: 4px solid var(--qc);
     background: linear-gradient(90deg, color-mix(in srgb, var(--qc) 38%, #121316), color-mix(in srgb, var(--qc) 8%, #121316) 75%, transparent); }
@@ -289,6 +299,7 @@
   .kv b { font-weight: 600; font-size: .95rem; }
   .shots { display: flex; gap: .8rem; overflow-x: auto; margin: 1.4rem 0 0; }
   .layout { display: grid; grid-template-columns: minmax(270px, 350px) 1fr; gap: 1.1rem; align-items: start; margin-top: 1.4rem; }
+  .layout.single { grid-template-columns: 1fr; }
   aside, .content { display: grid; gap: 1.1rem; min-width: 0; }
   h2 { font-size: .85rem; text-transform: uppercase; letter-spacing: .12em; color: var(--text); margin: -1rem -1.15rem .9rem; padding: .6rem 1.15rem; font-weight: 700;
     border-bottom: 1px solid var(--line); background: var(--surface-2); }
