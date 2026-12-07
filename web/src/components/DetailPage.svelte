@@ -8,6 +8,7 @@
   import Money from './Money.svelte';
   import RefTable from './RefTable.svelte';
   import Coords from './Coords.svelte';
+  import ItemTooltip from './ItemTooltip.svelte';
 
   let { type, id } = $props();
   const T = TYPES[type];
@@ -153,7 +154,9 @@
   const hasModel = ['mounts', 'pets', 'decor', 'items'].includes(type);
   const leadEntry = $derived(texts.find(([l]) => !l));
   const lead = $derived(leadEntry?.[1]);
-  const rest = $derived(texts.filter((x) => x !== leadEntry));
+  const flv = $derived(d ? strip((app.lang === 'de' && d.fd) || d.flavor || '') : '');
+  // items show their flavour text inside the tooltip; everything else keeps its own card
+  const rest = $derived(type === 'items' ? texts.filter(([, v]) => v !== flv) : texts.filter((x) => x !== leadEntry));
   // the hero shows a few headline facts; plain numbers and short values only
   const CHIP_SKIP = new Set(['Spiel-ID', 'Game ID']);
   const chips = $derived(facts.filter(([l, v]) => !CHIP_SKIP.has(L(l)) && !(v && typeof v === 'object' && v.cls)).slice(0, 4));
@@ -187,8 +190,9 @@
             </p>
           </div>
         </div>
-        {#if lead}<p class="lead">{lead}</p>{/if}
-        {#if chips.length}
+        {#if type === 'items'}<ItemTooltip {d} {lookups} />
+        {:else if lead}<p class="lead">{lead}</p>{/if}
+        {#if chips.length && type !== 'items'}
           <div class="chips">
             {#each chips as [label, v]}<div class="kv"><span>{L(label)}</span><b>{@render val(v)}</b></div>{/each}
           </div>
@@ -215,7 +219,7 @@
             </dl>
           </section>
         {/if}
-        {#if d.attrs?.length}
+        {#if d.attrs?.length && type !== 'items'}
           <section class="card">
             <h2>{app.lang === 'de' ? 'Werte' : 'Stats'}</h2>
             <div class="stats">
