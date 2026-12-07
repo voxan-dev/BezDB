@@ -194,6 +194,22 @@ def generic(ctx, meta, t, sql, cols, listfn, detfn, drop=()):
     meta['types'][t] = write(ctx, t, cols, rows, det)
 
 
+def item_tree(rows):
+    """Menu tree for items: family -> category -> {n: count, s: {slot: count}, t: {type: count}} (row layout as in the items list)."""
+    tree = {}
+    for r in rows:
+        fam, cat, typ, slot = r[5], r[6], r[7], r[8]
+        if fam is None or cat is None:
+            continue
+        c = tree.setdefault(str(fam), {}).setdefault(str(cat), {'n': 0, 's': {}, 't': {}})
+        c['n'] += 1
+        if slot is not None:
+            c['s'][str(slot)] = c['s'].get(str(slot), 0) + 1
+        if typ is not None:
+            c['t'][str(typ)] = c['t'].get(str(typ), 0) + 1
+    return tree
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--jh', required=True)
@@ -350,6 +366,7 @@ def main():
             d['decor'] = REF('decor', decor_of[jid])
         det[gid] = d
     meta['types']['items'] = write(ctx, 'items', cols, rows, det)
+    meta['itemTree'] = item_tree(rows)
     del drops, vend, cin, cont, salv, salvf, iattr, det, rows
 
     # ---- creatures ----

@@ -8,6 +8,34 @@
   import DetailPage from './components/DetailPage.svelte';
   import Customizer from './components/Customizer.svelte';
   import MountGallery from './components/MountGallery.svelte';
+  import { meta } from './lib/data.js';
+  import { nm } from './lib/state.svelte.js';
+
+  // item menu: family -> category -> slot, from meta.itemTree (counts per family/category/slot)
+  let tree = $state(null);
+  meta().then((m) => {
+    const lk = m.lookups, t = m.itemTree;
+    if (!t) return;
+    const ok = (o) => o && o.n && !/^Item(Family|Category)-/.test(o.n);
+    const strip = (s) => s.replace(/^(Waffe|Weapon|Rüstung|Armor)\s*[–-]\s*/, '');
+    // a category's submenu: its types when the category itself has no real name (Gear, Costume), else its slots
+    const kids = (fam, c, v) => {
+      const named = ok(lk.item_categories[c]);
+      const base = named ? `fam=${fam}&cat=${c}` : `fam=${fam}&cat=${c}`;
+      const ts = Object.entries(v.t || {}).filter(([x]) => ok(lk.item_types[x]) && !/^\?+$/.test(lk.item_types[x].n));
+      const ss = Object.entries(v.s).filter(([x]) => lk.item_slots[x]);
+      if (!named && ts.length > 1) return ts.map(([x, n]) => ({ o: lk.item_types[x], n, q: `${base}&typ=${x}` }));
+      return ss.map(([x, n]) => ({ o: lk.item_slots[x], n, q: `${base}&slot=${x}` }));
+    };
+    tree = Object.entries(t).filter(([f]) => ok(lk.item_families[f])).map(([f, cats]) => ({
+      id: f, o: lk.item_families[f], n: Object.values(cats).reduce((a, c) => a + c.n, 0),
+      cats: Object.entries(cats).filter(([c]) => ok(lk.item_categories[c]) || Object.keys(cats).length === 1).map(([c, v]) => ({
+        id: c, o: lk.item_categories[c], strip, n: v.n, slots: kids(f, c, v).filter((k) => k.n >= 3),
+      })),
+    })).sort((a, b) => b.n - a.n);
+  });
+  const catName = (c) => c.strip(nm(c.o));
+  const byName = (arr, f) => [...arr].sort((a, b) => f(a).localeCompare(f(b), app.lang));
 
   const parts = $derived(app.route.parts);
   const type = $derived(parts[0]);
@@ -34,7 +62,40 @@
           {#if menu === g.key}
             <div class="menu" class:wide={g.key === 'database'}>
               {#each Object.entries(TYPES).filter(([, v]) => v.group === g.key) as [k, v]}
-                <a href="#/{k}" onclick={() => (menu = null)}>{L(v)}</a>
+                {#if k === 'items' && tree}
+                  <div class="fly">
+                    <a href="#/items" onclick={() => (menu = null)}>{L(v)}<span class="arr">▸</span></a>
+                    <div class="subm">
+                      <div class="sh">{app.lang === 'de' ? 'Kategorien' : 'Categories'}</div>
+                      {#each tree as f}
+                        {@const one = f.cats.length === 1 ? f.cats[0] : null}
+                        <div class="fly">
+                          <a href="#/items?fam={f.id}" onclick={() => (menu = null)}>{nm(f.o)}{#if f.cats.length > 1 || one?.slots.length > 1}<span class="arr">▸</span>{/if}</a>
+                          {#if f.cats.length > 1}
+                            <div class="subm">
+                              {#each byName(f.cats, catName) as c}
+                                <div class="fly">
+                                  <a href="#/items?fam={f.id}&cat={c.id}" onclick={() => (menu = null)}>{catName(c)}{#if c.slots.length > 1}<span class="arr">▸</span>{/if}</a>
+                                  {#if c.slots.length > 1}
+                                    <div class="subm">
+                                      {#each byName(c.slots, (x) => nm(x.o)) as sl}<a href="#/items?{sl.q}" onclick={() => (menu = null)}>{nm(sl.o)}</a>{/each}
+                                    </div>
+                                  {/if}
+                                </div>
+                              {/each}
+                            </div>
+                          {:else if one?.slots.length > 1}
+                            <div class="subm">
+                              {#each byName(one.slots, (x) => nm(x.o)) as sl}<a href="#/items?{sl.q}" onclick={() => (menu = null)}>{nm(sl.o)}</a>{/each}
+                            </div>
+                          {/if}
+                        </div>
+                      {/each}
+                    </div>
+                  </div>
+                {:else}
+                  <a href="#/{k}" onclick={() => (menu = null)}>{L(v)}</a>
+                {/if}
               {/each}
               {#each Object.entries(TOOLS).filter(([, v]) => v.group === g.key) as [k, v]}
                 <a href="#/{k}" onclick={() => (menu = null)}>{L(v)}</a>
@@ -62,7 +123,7 @@
   {:else if TYPES[type] && parts[1]}
     {#key type + parts[1]}<DetailPage {type} id={parts[1]} />{/key}
   {:else if TYPES[type]}
-    {#key type}<ListPage {type} />{/key}
+    {#key type + '?' + app.route.query.toString()}<ListPage {type} />{/key}
   {:else}
     <p class="page">{t('notFound')}</p>
   {/if}
@@ -90,6 +151,16 @@
   .menu.wide { grid-template-columns: 1fr 1fr; min-width: 440px; }
   .menu a { padding: .5rem .7rem; border-radius: 3px; color: var(--text-2); }
   .menu a:hover { background: var(--surface-3); color: var(--text); text-decoration: none; }
+  .fly { position: relative; display: grid; }
+  .fly > a { display: flex; justify-content: space-between; gap: 1rem; }
+  .arr { opacity: .55; font-size: .8em; }
+  .subm { display: none; position: absolute; left: calc(100% + 2px); top: -.4rem; min-width: 230px;
+    background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r); padding: .4rem; box-shadow: var(--shadow); z-index: 70; }
+  .fly:hover > .subm, .fly:focus-within > .subm { display: grid; align-content: start; }
+  .fly:hover > a { background: var(--surface-3); color: var(--text); }
+  .sh { font-family: var(--head); font-weight: 700; text-transform: uppercase; letter-spacing: .1em; font-size: .78rem; color: var(--muted); padding: .35rem .7rem .3rem; }
+  .menu .subm a { padding: .45rem .7rem; border-radius: 3px; color: var(--text-2); white-space: nowrap; }
+  .menu .subm a:hover { background: var(--surface-3); color: var(--text); text-decoration: none; }
   .grow { flex: 1; }
   .lang { display: flex; background: var(--surface-2); border-radius: var(--r); padding: 3px; border: 1px solid var(--line); }
   .lang button { background: none; border: 0; color: var(--muted); font: inherit; font-size: .8rem; font-weight: 600; padding: .3rem .55rem; border-radius: 3px; cursor: pointer; }

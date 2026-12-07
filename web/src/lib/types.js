@@ -104,6 +104,7 @@ export const TYPES = {
       { k: 'fam', kind: 'lookup', table: 'item_families', de: 'Familie', en: 'Family', filter: true },
       { k: 'cat', kind: 'lookup', table: 'item_categories', de: 'Kategorie', en: 'Category', filter: true },
       { k: 'slot', kind: 'lookup', table: 'item_slots', de: 'Platz', en: 'Slot', filter: true },
+      { k: 'typ', kind: 'lookup', table: 'item_types', de: 'Typ', en: 'Type', filter: true, hidden: true },
       { k: 'lvl', kind: 'num', de: 'Stufe', en: 'Level', range: true },
       { k: 'ilvl', kind: 'num', de: 'Gegenstandsstufe', en: 'Item level', short: { de: 'GS', en: 'iLvl' }, range: true },
       { k: 'src', kind: 'src', de: 'Herkunft', en: 'Source', filter: true },
