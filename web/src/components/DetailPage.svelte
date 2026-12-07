@@ -150,26 +150,57 @@
   const raw = $derived(d ? Object.entries(d).filter(([k, v]) => !RAW_SKIP.has(k) && !k.endsWith('N') && (typeof v !== 'object' || v === null)) : []);
   const contractRewards = $derived(extra && d ? extra.filter((r) => r.ctype === d.contract_type) : []);
   const otherName = $derived(d && (app.lang === 'de' ? (d.nd && d.nd !== d.n ? d.n : null) : d.nd && d.nd !== d.n ? d.nd : null));
+  const hasModel = ['mounts', 'pets', 'decor', 'items'].includes(type);
+  const leadEntry = $derived(texts.find(([l]) => !l));
+  const lead = $derived(leadEntry?.[1]);
+  const rest = $derived(texts.filter((x) => x !== leadEntry));
+  // the hero shows a few headline facts; plain numbers and short values only
+  const CHIP_SKIP = new Set(['Spiel-ID', 'Game ID']);
+  const chips = $derived(facts.filter(([l, v]) => !CHIP_SKIP.has(L(l)) && !(v && typeof v === 'object' && v.cls)).slice(0, 4));
+  const attrMax = $derived(d?.attrs?.length ? Math.max(...d.attrs.map((a) => a.v)) : 1);
 </script>
 
-<div class="page">
-  {#if d === undefined}
-    <div class="loading">{t('loading')}</div>
-  {:else if d === null}
-    <p>{t('notFound')}</p>
-  {:else}
-    <nav class="crumbs"><a href="#/">Datacube</a><span>/</span><a href="#/{type}">{L(T)}</a></nav>
-    <header class="dhead">
-      {#if d.i || (T.icon && !d.shots?.length)}<Icon name={d.i} size={72} q={d.quality} />{/if}
-      <div>
-        <h1 class={d.quality ? 'q' + d.quality : ''}>{nm(d) || '—'}</h1>
-        <p class="sub">
-          <span class="badge">{L(T.one)}</span>
-          {#if otherName}<span class="alt">{otherName}</span>{/if}
-        </p>
-      </div>
-    </header>
+{#snippet val(v)}
+  {#if v && typeof v === 'object' && v.ref}<Ref r={v.ref} />
+  {:else if v && typeof v === 'object' && v.money != null}<Money v={v.money} cu={v.cu} />
+  {:else if v && typeof v === 'object' && v.cls}<span class={v.cls}>{v.text}</span>
+  {:else}{typeof v === 'number' ? num(v) : v}{/if}
+{/snippet}
 
+{#if d === undefined}
+  <div class="page"><div class="loading">{t('loading')}</div></div>
+{:else if d === null}
+  <div class="page"><p>{t('notFound')}</p></div>
+{:else}
+  <section class="hero" class:withmodel={hasModel} style="--qc: {d.quality ? `var(--q${d.quality})` : 'var(--accent)'}">
+    <nav class="crumbs"><a href="#/">Datacube</a><span>/</span><a href="#/{type}">{L(T)}</a></nav>
+    <div class="hero-in">
+      <div class="hl">
+        <div class="band">
+          {#if d.i || (T.icon && !d.shots?.length)}<Icon name={d.i} size={64} q={d.quality} />{/if}
+          <div class="title">
+            <h1>{nm(d) || '—'}</h1>
+            <p class="sub">
+              <span>{L(T.one)}</span>
+              {#if d.quality && QUALITY[d.quality]}<span class={'q' + d.quality}>{L(QUALITY[d.quality])}</span>{/if}
+              {#if otherName}<span class="alt">{otherName}</span>{/if}
+            </p>
+          </div>
+        </div>
+        {#if lead}<p class="lead">{lead}</p>{/if}
+        {#if chips.length}
+          <div class="chips">
+            {#each chips as [label, v]}<div class="kv"><span>{L(label)}</span><b>{@render val(v)}</b></div>{/each}
+          </div>
+        {/if}
+      </div>
+      {#if hasModel}
+        <div class="hr">{#await import('./ModelView.svelte') then M}<M.default kind={type} {id} bare />{/await}</div>
+      {/if}
+    </div>
+  </section>
+
+  <div class="page">
     {#if d.shots?.length}
       <div class="shots">{#each d.shots as s}<Icon name={s} size={180} />{/each}</div>
     {/if}
@@ -180,22 +211,20 @@
           <section class="card facts">
             <h2>{t('facts')}</h2>
             <dl>
-              {#each facts as [label, v]}
-                <dt>{L(label)}</dt>
-                <dd>
-                  {#if v && typeof v === 'object' && v.ref}<Ref r={v.ref} />
-                  {:else if v && typeof v === 'object' && v.money != null}<Money v={v.money} cu={v.cu} />
-                  {:else if v && typeof v === 'object' && v.cls}<span class={v.cls}>{v.text}</span>
-                  {:else}{typeof v === 'number' ? num(v) : v}{/if}
-                </dd>
-              {/each}
+              {#each facts as [label, v]}<dt>{L(label)}</dt><dd>{@render val(v)}</dd>{/each}
             </dl>
           </section>
         {/if}
         {#if d.attrs?.length}
-          <section class="card facts">
+          <section class="card">
             <h2>{app.lang === 'de' ? 'Werte' : 'Stats'}</h2>
-            <dl>{#each d.attrs as a}<dt>{nm(lookups.attributes?.[a.a]) || '#' + a.a}</dt><dd>+{num(a.v)}</dd>{/each}</dl>
+            <div class="stats">
+              {#each d.attrs as a}
+                <span class="sn">{nm(lookups.attributes?.[a.a]) || '#' + a.a}</span>
+                <span class="sb"><i style="width:{Math.max(4, (100 * a.v) / attrMax)}%"></i></span>
+                <span class="sv">+{num(a.v)}</span>
+              {/each}
+            </div>
           </section>
         {/if}
         {#if d.coords?.length}
@@ -210,8 +239,7 @@
       </aside>
 
       <div class="content">
-        {#if ['mounts', 'pets', 'decor', 'items'].includes(type)}{#await import('./ModelView.svelte') then M}<M.default kind={type} {id} />{/await}{/if}
-        {#each texts as [label, v]}
+        {#each rest as [label, v]}
           <section class="card text">
             {#if label}<h2>{L(label)}</h2>{/if}
             <p>{v}</p>
@@ -232,29 +260,47 @@
         {/if}
       </div>
     </div>
-  {/if}
-</div>
+  </div>
+{/if}
 
 <style>
-  .crumbs { display: flex; gap: .5rem; margin: 1.6rem 0 .8rem; font-size: .85rem; color: var(--muted); }
+  .hero { background: linear-gradient(180deg, color-mix(in srgb, var(--qc) 15%, #0a0b0d) 0%, #0b0c0e 70%, var(--bg)); border-bottom: 1px solid var(--line); }
+  .hero-in { max-width: var(--maxw); margin: 0 auto; padding: 0 1.25rem 1.6rem; display: grid; gap: 1.5rem; align-items: start; }
+  .withmodel .hl { padding-top: 1.5rem; }
+  .withmodel .hero-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+  .withmodel .hero-in:has(:global(.mv.hidden)) { grid-template-columns: 1fr; }
+  .hr { min-width: 0; }
+  .crumbs { max-width: var(--maxw); margin: 0 auto; display: flex; gap: .5rem; padding: 1.2rem 1.25rem .9rem; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
   .crumbs a { color: var(--text-2); }
-  .dhead { display: flex; align-items: center; gap: 1.1rem; margin-bottom: 1.5rem; }
-  h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2.1rem); letter-spacing: -.01em; line-height: 1.15; }
-  .sub { display: flex; gap: .7rem; align-items: center; margin: .45rem 0 0; color: var(--muted); }
-  .badge { font-size: .75rem; padding: .15rem .55rem; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  .alt { font-size: .9rem; }
-  .shots { display: flex; gap: .8rem; overflow-x: auto; margin-bottom: 1.2rem; }
-  .layout { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 1.2rem; align-items: start; }
-  aside, .content { display: grid; gap: 1.2rem; min-width: 0; }
-  h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 0 0 .8rem; font-weight: 600; }
-  h2 .n { color: var(--text-2); margin-left: .35rem; letter-spacing: 0; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1rem; margin: 0; font-size: .92rem; }
+  .band { display: flex; align-items: center; gap: 1rem; padding: .75rem 1rem; border-left: 4px solid var(--qc);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--qc) 38%, #121316), color-mix(in srgb, var(--qc) 8%, #121316) 75%, transparent); }
+  .title { min-width: 0; }
+  h1 { margin: 0; font-size: clamp(1.5rem, 3.2vw, 2.4rem); line-height: 1.08; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; color: #fff; overflow-wrap: anywhere; }
+  .sub { display: flex; flex-wrap: wrap; gap: .4rem .9rem; margin: .35rem 0 0; font-size: .85rem; color: color-mix(in srgb, #fff 70%, var(--qc)); text-transform: uppercase; letter-spacing: .08em; }
+  .sub .alt { text-transform: none; letter-spacing: 0; color: var(--text-2); }
+  .lead { margin: 1rem 0 0; color: var(--text-2); font-style: italic; line-height: 1.6; white-space: pre-line; max-width: 62ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.1rem; }
+  .kv { display: grid; gap: .1rem; padding: .45rem .8rem; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: var(--r); min-width: 110px; }
+  .kv span { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+  .kv b { font-weight: 600; font-size: .95rem; }
+  .shots { display: flex; gap: .8rem; overflow-x: auto; margin: 1.4rem 0 0; }
+  .layout { display: grid; grid-template-columns: minmax(270px, 350px) 1fr; gap: 1.1rem; align-items: start; margin-top: 1.4rem; }
+  aside, .content { display: grid; gap: 1.1rem; min-width: 0; }
+  h2 { font-size: .85rem; text-transform: uppercase; letter-spacing: .12em; color: var(--text); margin: -1rem -1.15rem .9rem; padding: .6rem 1.15rem; font-weight: 700;
+    border-bottom: 1px solid var(--line); background: var(--surface-2); }
+  h2 .n { color: var(--muted); margin-left: .35rem; letter-spacing: 0; font-weight: 500; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: .45rem 1rem; margin: 0; font-size: .9rem; }
   dt { color: var(--muted); }
   dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+  .stats { display: grid; grid-template-columns: auto 1fr auto; gap: .5rem .8rem; align-items: center; font-size: .88rem; }
+  .sn { color: var(--text-2); }
+  .sb { height: 8px; background: var(--surface-3); position: relative; }
+  .sb i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #d8dadf, #fff); }
+  .sv { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
   .text p { white-space: pre-line; margin: 0; line-height: 1.6; color: var(--text-2); }
   .raw summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
   .raw dl { margin-top: .8rem; font-size: .8rem; font-family: var(--mono); }
   .more { font-size: .82rem; margin: .6rem 0 0; }
   .loading { padding: 4rem 0; color: var(--muted); }
-  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { .layout, .withmodel .hero-in { grid-template-columns: 1fr; } }
 </style>

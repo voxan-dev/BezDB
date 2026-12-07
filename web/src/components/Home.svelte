@@ -25,7 +25,6 @@
 </script>
 
 <section class="hero">
-  <div class="glowbox" aria-hidden="true"><div class="glow"></div></div>
   <h1>Data<span>cube</span></h1>
   <p class="tag">{t('tagline')}</p>
   <Search big />
@@ -50,24 +49,24 @@
 </section>
 
 <style>
-  .hero { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 5.5rem 1.25rem 3.5rem; z-index: 2; }
-  .glowbox { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-  .glow { position: absolute; inset: -40% -10% auto; height: 520px; pointer-events: none;
-    background: radial-gradient(closest-side, rgba(34, 211, 197, .18), transparent 70%), radial-gradient(closest-side at 70% 40%, rgba(124, 92, 255, .14), transparent 70%); }
-  h1 { position: relative; font-size: clamp(2.6rem, 6vw, 4rem); margin: 0; letter-spacing: -.02em; font-weight: 800; }
+  .hero { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 4.5rem 1.25rem 3rem; z-index: 2;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 10%, #0a0b0d), var(--bg)); border-bottom: 1px solid var(--line); margin-bottom: 2.2rem; }
+  h1 { position: relative; font-size: clamp(2.6rem, 6vw, 4.2rem); margin: 0; letter-spacing: .08em; font-weight: 700; text-transform: uppercase; }
   h1 span { color: var(--accent); }
-  .tag { position: relative; color: var(--text-2); margin: .4rem 0 2rem; font-size: 1.1rem; }
+  .tag { position: relative; color: var(--text-2); margin: .3rem 0 1.8rem; font-size: 1.05rem; }
   .hint { position: relative; color: var(--muted); font-size: .85rem; margin-top: .9rem; }
   .groups { position: relative; z-index: 1; max-width: var(--maxw); margin: 0 auto; padding: 0 1.25rem; display: grid; grid-template-columns: 2fr 1fr; gap: 2rem 2.5rem; }
   .group.database { grid-row: span 2; }
-  h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin: 0 0 .9rem; font-weight: 600; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .6rem; }
-  .tile { position: relative; display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: .2rem .8rem; padding: .8rem .95rem;
-    background: var(--surface-1); border: 1px solid var(--line); border-radius: 14px; color: var(--text); transition: border-color .15s, transform .15s, background .15s; }
-  .tile:hover { text-decoration: none; border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: var(--surface-2); transform: translateY(-1px); }
-  .tile svg { grid-row: span 2; width: 36px; height: 36px; padding: 7px; border-radius: 10px; background: var(--accent-soft); fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
-  .housing .tile svg { background: rgba(246, 173, 85, .12); stroke: var(--warm); }
-  .tools .tile svg { background: rgba(124, 92, 255, .14); stroke: var(--violet); }
+  h2 { font-size: .9rem; text-transform: uppercase; letter-spacing: .14em; color: var(--text); margin: 0 0 .8rem; font-weight: 700; padding-left: .7rem; border-left: 3px solid var(--accent); }
+  .housing h2 { border-color: var(--warm); } .tools h2 { border-color: var(--violet); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px; }
+  .tile { position: relative; display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: .2rem .8rem; padding: .75rem .9rem;
+    background: var(--surface-1); border: 1px solid var(--line); color: var(--text); transition: background .12s, box-shadow .12s; }
+  .tile:hover { text-decoration: none; background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); }
+  .housing .tile:hover { box-shadow: inset 3px 0 0 var(--warm); } .tools .tile:hover { box-shadow: inset 3px 0 0 var(--violet); }
+  .tile svg { width: 32px; height: 32px; padding: 6px; background: var(--accent-soft); fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+  .housing .tile svg { background: rgba(240, 178, 82, .12); stroke: var(--warm); }
+  .tools .tile svg { background: rgba(164, 140, 255, .14); stroke: var(--violet); }
   .label { font-weight: 600; }
   .count { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   @media (max-width: 860px) { .groups { grid-template-columns: 1fr; } .group.database { grid-row: auto; } }

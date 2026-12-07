@@ -6,7 +6,7 @@
   import { decodeTex } from '../lib/wstex.js';
   import { app } from '../lib/state.svelte.js';
 
-  let { kind, id } = $props();
+  let { kind, id, bare = false } = $props();
   const de = $derived(app.lang === 'de');
   let host, renderer, scene, camera, controls, root;
   let state = $state('loading'); // loading | ok | none
@@ -167,8 +167,8 @@
   $effect(() => { kind; id; if (renderer) load(); });
 </script>
 
-<section class="card mv" class:hidden={state === 'none'}>
-  <h2>{de ? '3D-Modell' : '3D model'}</h2>
+<section class="mv" class:card={!bare} class:bare class:hidden={state === 'none'}>
+  {#if !bare}<h2>{de ? '3D-Modell' : '3D model'}</h2>{/if}
   <div class="canvas" bind:this={host}></div>
   {#if state === 'loading'}<div class="status">{de ? 'Lädt Modell …' : 'Loading model …'}</div>{/if}
   <p class="hint">{de ? 'Ziehen dreht, Mausrad zoomt, Rechtsklick verschiebt.' : 'Drag to rotate, wheel to zoom, right-drag to pan.'}</p>
@@ -177,7 +177,9 @@
 <style>
   .mv { position: relative; }
   .hidden { display: none; }
-  .canvas { width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden;
+  .bare .canvas { aspect-ratio: auto; height: clamp(300px, 46vh, 520px); background: transparent; }
+  .bare .hint { text-align: right; }
+  .canvas { width: 100%; aspect-ratio: 4 / 3; border-radius: var(--r); overflow: hidden;
     background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--accent) 14%, var(--surface-2)), var(--bg) 75%); }
   .canvas :global(canvas) { width: 100%; height: 100%; display: block; cursor: grab; }
   .status { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--muted); font-size: .9rem; }

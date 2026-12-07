@@ -391,15 +391,15 @@
 
 <style>
   .view { position: relative; }
-  .canvas { width: 100%; aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden;
+  .canvas { width: 100%; aspect-ratio: 4 / 5; border-radius: var(--r); overflow: hidden;
     background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--accent) 14%, var(--surface-2)), var(--bg) 75%); }
   .canvas :global(canvas) { width: 100%; height: 100%; display: block; cursor: grab; }
   .status, .missing { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); color: var(--muted); font-size: .9rem; text-align: center; max-width: 80%; }
   .cams { position: absolute; top: .6rem; right: .6rem; display: flex; gap: .35rem; }
-  .cams button { border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--text-2); border-radius: 8px; padding: .3rem .65rem; cursor: pointer; font-size: .82rem; backdrop-filter: blur(6px); }
+  .cams button { border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--text-2); border-radius: 3px; padding: .3rem .65rem; cursor: pointer; font-size: .82rem; backdrop-filter: blur(6px); }
   .cams button:hover, .poses button:hover { color: var(--accent); border-color: var(--accent); }
   .poses { position: absolute; top: .6rem; left: .6rem; display: flex; gap: .35rem; }
-  .poses button { border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--text-2); border-radius: 8px; padding: .3rem .65rem; cursor: pointer; font-size: .82rem; backdrop-filter: blur(6px); }
+  .poses button { border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--text-2); border-radius: 3px; padding: .3rem .65rem; cursor: pointer; font-size: .82rem; backdrop-filter: blur(6px); }
   .poses button.on { color: var(--accent); border-color: var(--accent); }
   .hint { margin: .5rem 0 0; color: var(--muted); font-size: .78rem; }
 </style>

@@ -242,7 +242,7 @@
 
 <style>
   .head { display: flex; align-items: baseline; gap: 1rem; margin: 2rem 0 1rem; }
-  h1 { margin: 0; font-size: 1.9rem; letter-spacing: -.01em; }
+  h1 { margin: 0; font-size: 2rem; letter-spacing: .05em; text-transform: uppercase; font-weight: 700; }
   .total { color: var(--muted); font-variant-numeric: tabular-nums; }
   .filters { display: flex; flex-wrap: wrap; gap: .8rem 1rem; align-items: flex-end; padding: 1rem; margin-bottom: 1rem; }
   .text { flex: 1 1 260px; }
@@ -257,7 +257,7 @@
   .actions { margin-left: auto; display: flex; gap: .5rem; }
   .table { overflow-x: auto; padding: 0; }
   table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font-size: .78rem; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { text-align: left; font-size: .74rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; background: var(--surface-2); border-bottom: 1px solid var(--line); white-space: nowrap; }
   th button { background: none; border: 0; color: inherit; font: inherit; padding: .75rem .9rem; cursor: pointer; width: 100%; text-align: inherit; }
   th.sorted { color: var(--text); }
   .arr { margin-left: .3rem; font-size: .7em; color: var(--accent); }
@@ -271,14 +271,14 @@
   .tag { font-size: .72rem; padding: .1rem .45rem; border-radius: 6px; background: var(--surface-3); color: var(--text-2); white-space: nowrap; }
   .empty { padding: 1.2rem; color: var(--muted); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .8rem; }
-  .gcard { display: flex; flex-direction: column; align-items: center; gap: .5rem; text-align: center; padding: 1.1rem .8rem; border-radius: 14px;
+  .gcard { display: flex; flex-direction: column; align-items: center; gap: .5rem; text-align: center; padding: 1.1rem .8rem; border-radius: var(--r);
     background: var(--surface-1); border: 1px solid var(--line); color: var(--text); transition: border-color .15s, transform .15s; }
-  .gcard:hover { text-decoration: none; border-color: var(--warm); transform: translateY(-2px); }
+  .gcard:hover { text-decoration: none; border-color: var(--warm); background: var(--surface-2); }
   .gname { font-weight: 600; line-height: 1.25; }
   .gmeta { font-size: .8rem; color: var(--muted); }
   .pager { display: flex; justify-content: center; align-items: center; gap: .4rem; margin: 1.2rem 0; font-variant-numeric: tabular-nums; }
   .pager span { padding: 0 .8rem; color: var(--text-2); }
-  .skeleton { display: grid; gap: .4rem; } .skeleton div { height: 42px; border-radius: 10px; background: linear-gradient(90deg, var(--surface-1), var(--surface-2), var(--surface-1)); background-size: 200% 100%; animation: sh 1.2s infinite; }
+  .skeleton { display: grid; gap: .4rem; } .skeleton div { height: 42px; border-radius: var(--r); background: linear-gradient(90deg, var(--surface-1), var(--surface-2), var(--surface-1)); background-size: 200% 100%; animation: sh 1.2s infinite; }
   @media (max-width: 640px) { h1 { font-size: 1.5rem; } .head { flex-direction: column; gap: .2rem; } .f, .f select { width: 100%; max-width: none; } .actions { margin-left: 0; } }
   @keyframes sh { to { background-position: -200% 0; } }
 </style>

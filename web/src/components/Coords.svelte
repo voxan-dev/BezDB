@@ -98,17 +98,17 @@
 
 <style>
   .wrap { position: relative; }
-  .plot { display: block; width: 100%; aspect-ratio: 1; background: var(--surface-2); border-radius: 10px; touch-action: none; cursor: grab; user-select: none; }
+  .plot { display: block; width: 100%; aspect-ratio: 1; background: var(--surface-2); border-radius: var(--r); touch-action: none; cursor: grab; user-select: none; }
   .plot:active { cursor: grabbing; }
   .plot.map { background: #000; }
   circle { fill: var(--accent); fill-opacity: .85; stroke: #06100f; }
   .tools { position: absolute; top: .5rem; right: .5rem; display: flex; flex-direction: column; gap: .3rem; }
   .tools button {
-    width: 1.9rem; height: 1.9rem; border-radius: 8px; border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 80%, transparent);
+    width: 1.9rem; height: 1.9rem; border-radius: 3px; border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 80%, transparent);
     color: var(--text); font-size: .95rem; line-height: 1; cursor: pointer; backdrop-filter: blur(6px);
   }
   .tools button:hover { border-color: var(--accent); color: var(--accent); }
   .cap { margin: .5rem 0 0; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .overlay { position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, .72); display: grid; place-items: center; padding: 2vh; }
-  .box { width: min(92vh, 94vw); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: .8rem; }
+  .box { width: min(92vh, 94vw); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: .8rem; }
 </style>

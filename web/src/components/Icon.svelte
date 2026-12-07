@@ -14,7 +14,7 @@
 </span>
 
 <style>
-  .icon { width: var(--s); height: var(--s); flex: none; border-radius: 7px; overflow: hidden; display: inline-grid;
+  .icon { width: var(--s); height: var(--s); flex: none; border-radius: 3px; overflow: hidden; display: inline-grid;
     background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line); }
   .icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ph { background: radial-gradient(circle at 50% 40%, var(--surface-2), var(--surface-3)); }

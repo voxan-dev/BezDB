@@ -85,20 +85,20 @@
   .search { position: relative; flex: 1; max-width: 560px; }
   .search svg { position: absolute; left: .85rem; top: 50%; width: 18px; height: 18px; transform: translateY(-50%);
     fill: none; stroke: var(--muted); stroke-width: 2; pointer-events: none; }
-  input { width: 100%; height: 40px; padding: 0 1rem 0 2.6rem; border-radius: 12px; border: 1px solid var(--line);
+  input { width: 100%; height: 40px; padding: 0 1rem 0 2.6rem; border-radius: var(--r); border: 1px solid var(--line);
     background: var(--surface-2); color: var(--text); font: inherit; outline: none; transition: border-color .15s, box-shadow .15s; }
   input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .big { max-width: 720px; width: 100%; }
-  .big input { height: 58px; font-size: 1.1rem; border-radius: 16px; padding-left: 3.2rem; background: var(--surface-1); }
+  .big input { height: 58px; font-size: 1.1rem; border-radius: var(--r); padding-left: 3.2rem; background: var(--surface-1); }
   .big svg { left: 1.15rem; width: 22px; height: 22px; }
   .drop { position: absolute; z-index: 50; top: calc(100% + 6px); left: 0; right: 0; max-height: 70vh; overflow: auto;
-    background: var(--surface-1); border: 1px solid var(--line); border-radius: 14px; padding: .35rem; box-shadow: var(--shadow); }
+    background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r); padding: .35rem; box-shadow: var(--shadow); }
   .hit { display: flex; align-items: center; gap: .7rem; width: 100%; padding: .45rem .6rem; border: 0; background: none;
-    color: var(--text); font: inherit; text-align: left; border-radius: 9px; cursor: pointer; }
+    color: var(--text); font: inherit; text-align: left; border-radius: var(--r); cursor: pointer; }
   .hit.sel { background: var(--surface-3); }
   .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .alt { color: var(--muted); font-size: .85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .type { margin-left: auto; font-size: .78rem; color: var(--muted); white-space: nowrap; padding-left: .5rem; }
-  .dot { width: 28px; height: 28px; border-radius: 7px; background: var(--surface-3); flex: none; }
+  .dot { width: 28px; height: 28px; border-radius: 3px; background: var(--surface-3); flex: none; }
   .empty { padding: .8rem; color: var(--muted); }
 </style>
