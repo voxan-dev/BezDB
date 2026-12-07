@@ -26,7 +26,7 @@
 
 <section class="hero">
   <div class="glowbox" aria-hidden="true"><div class="glow"></div></div>
-  <h1>Bez<span>DB</span></h1>
+  <h1>Data<span>cube</span></h1>
   <p class="tag">{t('tagline')}</p>
   <Search big />
   <p class="hint">{app.lang === 'de' ? 'z. B. „Augmentors“, „Klinge“, „Datenwürfel“' : 'e.g. “Augmentors”, “Blade”, “Datacube”'}</p>

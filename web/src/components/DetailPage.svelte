@@ -158,7 +158,7 @@
   {:else if d === null}
     <p>{t('notFound')}</p>
   {:else}
-    <nav class="crumbs"><a href="#/">BezDB</a><span>/</span><a href="#/{type}">{L(T)}</a></nav>
+    <nav class="crumbs"><a href="#/">Datacube</a><span>/</span><a href="#/{type}">{L(T)}</a></nav>
     <header class="dhead">
       {#if d.i || (T.icon && !d.shots?.length)}<Icon name={d.i} size={72} q={d.quality} />{/if}
       <div>

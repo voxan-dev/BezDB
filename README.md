@@ -1,4 +1,6 @@
-# BezDB
+# Datacube
+
+(Arbeitsname bis Dezember 2026: BezDB. Repo und interne Bezeichner heißen weiter so.)
 
 Eine moderne WildStar-Datenbank: Gegenstände, Kreaturen, Quests, Verträge, Herausforderungen,
 öffentliche Events, Pfad-Episoden und -Missionen, Zauber, Baupläne, Erfolge, Datenwürfel, Titel,

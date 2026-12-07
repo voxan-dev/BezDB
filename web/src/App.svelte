@@ -15,7 +15,7 @@
 
   $effect(() => {
     const ty = TYPES[type];
-    document.title = (ty ? L(ty) + ' · ' : TOOLS[type] ? L(TOOLS[type]) + ' · ' : '') + 'BezDB';
+    document.title = (ty ? L(ty) + ' · ' : TOOLS[type] ? L(TOOLS[type]) + ' · ' : '') + 'Datacube';
   });
 </script>
 
@@ -23,9 +23,9 @@
 
 <header class="top">
   <div class="bar">
-    <a class="logo" href="#/" aria-label="BezDB">
+    <a class="logo" href="#/" aria-label="Datacube">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9.5v13L16 30 3 22.5v-13z" /><path class="in" d="M16 8 23 12v8l-7 4-7-4v-8z" /></svg>
-      <span>Bez<b>DB</b></span>
+      <span>Data<b>cube</b></span>
     </a>
     <nav class="nav">
       {#each GROUPS as g}

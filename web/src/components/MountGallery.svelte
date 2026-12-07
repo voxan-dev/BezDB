@@ -20,7 +20,7 @@
 </script>
 
 <div class="page">
-  <nav class="crumbs"><a href="#/">BezDB</a><span>/</span><a href="#/mounts">{de ? 'Reittiere' : 'Mounts'}</a></nav>
+  <nav class="crumbs"><a href="#/">Datacube</a><span>/</span><a href="#/mounts">{de ? 'Reittiere' : 'Mounts'}</a></nav>
   <h1>{de ? 'Alle Reittiere (3D)' : 'All mounts (3D)'}</h1>
   <p class="muted">{de ? 'Alle Reittier-Gegenstände aus dem Spielclient, auch die nach Jabbithole erschienenen.' : 'Every mount item in the game client, including those released after Jabbithole.'}
     {list ? list.length : ''}</p>
