@@ -9,6 +9,7 @@
   import Customizer from './components/Customizer.svelte';
   import MountGallery from './components/MountGallery.svelte';
   import Compare from './components/Compare.svelte';
+  import Media from './components/Media.svelte';
   import { meta } from './lib/data.js';
   import { nm } from './lib/state.svelte.js';
 
@@ -217,6 +218,8 @@
     <Customizer />
   {:else if type === 'compare'}
     {#key app.route.query.toString()}<Compare />{/key}
+  {:else if type === 'media'}
+    <Media />
   {:else if type === 'allmounts'}
     <MountGallery />
   {:else if TYPES[type] && parts[1]}
