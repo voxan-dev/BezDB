@@ -237,7 +237,7 @@
 <footer class="foot">
   <p>{t('footer')}</p>
   <p class="muted">{t('dataNote')}</p>
-  <p class="legal-links"><a href="#/impressum">Impressum</a> · <a href="#/datenschutz">{tx('Datenschutz', 'Privacy', 'Confidentialité')}</a></p>
+  <p class="legal-links"><a href="#/impressum">{import.meta.env.VITE_IMPRINT_NAME ? 'Impressum' : tx('Rechtliche Hinweise', 'Legal notes', 'Mentions')}</a> · <a href="#/datenschutz">{tx('Datenschutz', 'Privacy', 'Confidentialité')}</a></p>
 </footer>
 
 <style>

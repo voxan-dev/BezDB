@@ -57,6 +57,7 @@ und der Datenverkehr nach außen kostet bei R2 nie etwas. Die Domain kostet etwa
 3. **Environment variables** (Production), siehe auch `web/.env.example`:
    - `NODE_VERSION` = `22`
    - `VITE_DATA_URL` = `https://data.datacube.nexus`
+   - optional (ohne sie zeigt die Seite nur "Rechtliche Hinweise" statt Impressum):
    - `VITE_IMPRINT_NAME` = dein Name
    - `VITE_IMPRINT_ADDRESS` = Anschrift, Zeilen mit `|` getrennt, z. B. `Musterstr. 1|12345 Musterstadt|Deutschland`
    - `VITE_IMPRINT_EMAIL` = Kontaktadresse
