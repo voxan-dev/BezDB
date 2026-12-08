@@ -1,5 +1,5 @@
 <script>
-  import { app, setLang } from './lib/state.svelte.js';
+  import { app, setLang, setSub } from './lib/state.svelte.js';
   import { t, L, tx } from './lib/i18n.js';
   import { TYPES, GROUPS, TOOLS } from './lib/types.js';
   import Search from './components/Search.svelte';
@@ -8,6 +8,7 @@
   import DetailPage from './components/DetailPage.svelte';
   import Customizer from './components/Customizer.svelte';
   import MountGallery from './components/MountGallery.svelte';
+  import Compare from './components/Compare.svelte';
   import { meta } from './lib/data.js';
   import { nm } from './lib/state.svelte.js';
 
@@ -121,6 +122,18 @@
       {/each}
     </nav>
     {#if parts.length}<Search />{:else}<div class="grow"></div>{/if}
+    <a class="saved" href="#/compare" title={tx('Merkliste vergleichen', 'Compare watch list', 'Comparer la liste')}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></svg>
+      {#if app.saved.length}<b>{app.saved.length}</b>{/if}
+    </a>
+    <label class="sub" title={tx('Zweitsprache unter den Namen', 'Second language under names', 'Seconde langue sous les noms')}>
+      <span>{tx('Untertitel', 'Subtitles', 'Sous-titres')}</span>
+      <select value={app.sub} onchange={(e) => setSub(e.currentTarget.value)}>
+        <option value="auto">{tx('Automatisch', 'Automatic', 'Automatique')}</option>
+        <option value="de">Deutsch</option><option value="en">English</option><option value="fr">Français</option>
+        <option value="off">{tx('Aus', 'Off', 'Aucun')}</option>
+      </select>
+    </label>
     <div class="lang" role="group" aria-label="Sprache / Language">
       <button class:on={app.lang === 'de'} onclick={() => setLang('de')}>DE</button>
       <button class:on={app.lang === 'en'} onclick={() => setLang('en')}>EN</button>
@@ -134,6 +147,8 @@
     <Home />
   {:else if type === 'customizer'}
     <Customizer />
+  {:else if type === 'compare'}
+    {#key app.route.query.toString()}<Compare />{/key}
   {:else if type === 'allmounts'}
     <MountGallery />
   {:else if TYPES[type] && parts[1]}
@@ -180,6 +195,14 @@
   .menu .subm a { padding: .45rem .7rem; border-radius: 3px; color: var(--text-2); white-space: nowrap; }
   .menu .subm a:hover { background: var(--surface-3); color: var(--text); text-decoration: none; }
   .grow { flex: 1; }
+  .saved { display: flex; align-items: center; gap: .25rem; color: var(--muted); }
+  .saved:hover { color: var(--text); text-decoration: none; }
+  .saved svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+  .saved b { color: var(--brand); font-size: .85rem; }
+  .saved:has(b) svg { fill: var(--brand); stroke: var(--brand); }
+  .sub { display: flex; align-items: center; gap: .4rem; font-size: .75rem; color: var(--muted); }
+  .sub select { padding: .25rem .4rem; font-size: .8rem; }
+  @media (max-width: 1200px) { .sub span { display: none; } }
   .lang { display: flex; background: var(--surface-2); border-radius: var(--r); padding: 3px; border: 1px solid var(--line); }
   .lang button { background: none; border: 0; color: var(--muted); font: inherit; font-size: .8rem; font-weight: 600; padding: .3rem .55rem; border-radius: 3px; cursor: pointer; }
   .lang button.on { background: var(--surface-3); color: var(--text); }

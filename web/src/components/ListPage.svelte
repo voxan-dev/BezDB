@@ -3,6 +3,7 @@
   import { app, nm, altName } from '../lib/state.svelte.js';
   import { t, L, num, tx } from '../lib/i18n.js';
   import { TYPES, QUALITY, FACTION, SOURCES, CREATURE_FLAGS } from '../lib/types.js';
+  import SaveStar from './SaveStar.svelte';
   import Icon from './Icon.svelte';
   import Money from './Money.svelte';
 
@@ -210,6 +211,7 @@
                       {#if T.icon}<Icon name={r.i} size={24} q={r.q} />{/if}
                       <span>{nm(r)}{#if altName(r)}<small>{altName(r)}</small>{/if}</span>
                     </a>
+                    {#if type === 'items'}<SaveStar item={r} />{/if}
                   </td>
                 {:else if c.kind === 'src' || c.kind === 'flags'}
                   <td><span class="tags">{#each (r[c.k] || '').split('') as ch}<span class="tag">{L((c.kind === 'src' ? SOURCES : CREATURE_FLAGS)[ch])}</span>{/each}</span></td>
@@ -265,7 +267,10 @@
   tr:hover td { background: var(--surface-2); }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   th.num button { text-align: right; }
-  td.name a { display: flex; align-items: center; gap: .55rem; }
+  td.name { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+  td.name a { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+  td.name :global(.star) { opacity: .35; }
+  tr:hover td.name :global(.star), td.name :global(.star.on) { opacity: 1; }
   td.name small { color: var(--muted); font-size: .78rem; margin-left: .5rem; }
   .tags { display: flex; flex-wrap: wrap; gap: .25rem; }
   .tag { font-size: .72rem; padding: .05rem .4rem; border-radius: var(--r); background: var(--surface-3); color: var(--text-2); white-space: nowrap; }

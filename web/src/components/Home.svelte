@@ -1,7 +1,8 @@
 <script>
   import Search from './Search.svelte';
   import Icon from './Icon.svelte';
-  import { meta } from '../lib/data.js';
+  import { meta, list } from '../lib/data.js';
+  import ModelView from './ModelView.svelte';
   import { L, num, tx } from '../lib/i18n.js';
   import { TYPES, GROUPS, TOOLS, HOME_LINKS } from '../lib/types.js';
   import { nm, recent } from '../lib/state.svelte.js';
@@ -19,9 +20,24 @@
   const total = $derived(Object.values(counts).reduce((a, b) => a + b, 0));
   const entries = (g) => [...Object.entries(TYPES), ...Object.entries(TOOLS)].filter(([, v]) => v.group === g);
   const seen = recent();
+
+  // showcase: a random mount turning in 3D, with a link to its page
+  let pool = $state([]);
+  let pick = $state(null);
+  Promise.all([fetch('objects/index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null), list('mounts')]).then(([idx, mounts]) => {
+    if (!idx) return;
+    pool = mounts.filter((m) => idx.mounts?.[m.id]).map((m) => ({ ...m, t: 'mounts' }));
+    next();
+  });
+  function next() {
+    if (!pool.length) return;
+    let p; do { p = pool[Math.floor(Math.random() * pool.length)]; } while (pool.length > 1 && p === pick);
+    pick = p;
+  }
 </script>
 
 <div class="page home">
+  <div class="top">
   <section class="find">
     <h1>Datacube <span class="what">{tx('Die Datenbank zu WildStar', 'The database for WildStar', 'La base de données de WildStar')}</span></h1>
     <Search big />
@@ -30,6 +46,16 @@
       {tx('Zum Beispiel „Augmentors“, „Klinge“ oder „Datenwürfel“.', 'For example “Augmentors”, “Blade” or “Datacube”.', 'Par exemple « Augmentors », « Lame » ou « Datacube ».')}
     </p>
   </section>
+  {#if pick}
+    <section class="show">
+      {#key pick.t + pick.id}<ModelView kind={pick.t} id={pick.id} bare spin height="300px" />{/key}
+      <div class="cap">
+        <a href="#/{pick.t}/{pick.id}">{nm(pick)}</a>
+        <button class="ghost" onclick={next}>{tx('Nächstes', 'Next', 'Suivant')}</button>
+      </div>
+    </section>
+  {/if}
+  </div>
 
   <div class="cols">
     <section class="db">
@@ -76,7 +102,12 @@
 
 <style>
   .home { padding-top: 2.2rem; }
-  .find { max-width: 760px; margin-bottom: 2.6rem; }
+  .top { display: grid; grid-template-columns: minmax(0, 760px) minmax(280px, 1fr); gap: 2rem; align-items: center; margin-bottom: 2rem; }
+  .find { min-width: 0; }
+  .show { position: relative; min-width: 0; }
+  .cap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: .88rem; margin-top: -.4rem; }
+  .cap .ghost { padding: .25rem .6rem; font-size: .8rem; }
+  @media (max-width: 960px) { .top { grid-template-columns: 1fr; } }
   h1 { font-size: 2.6rem; margin: 0 0 .7rem; line-height: 1; color: var(--brand); }
   .what { display: block; font-size: 1.1rem; color: var(--text-2); margin-top: .35rem; }
   .hint { color: var(--muted); font-size: .85rem; margin: .6rem 0 0; }

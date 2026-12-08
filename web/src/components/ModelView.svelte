@@ -7,7 +7,7 @@
   import { decodeTex } from '../lib/wstex.js';
   import { app } from '../lib/state.svelte.js';
 
-  let { kind, id, bare = false } = $props();
+  let { kind, id, bare = false, spin = false, height = null } = $props();
   const de = $derived(app.lang === 'de');
   let host, renderer, scene, camera, controls, root;
   let state = $state('loading'); // loading | ok | none
@@ -152,6 +152,7 @@
     camera = new THREE.PerspectiveCamera(32, 1, 0.05, 100);
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
+    if (spin) { controls.autoRotate = true; controls.autoRotateSpeed = 1.6; controls.addEventListener('start', () => (controls.autoRotate = false)); }
     scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3226, 1.7));
     const keyL = new THREE.DirectionalLight(0xffffff, 2.2); keyL.position.set(2, 4, 5); scene.add(keyL);
     const rim = new THREE.DirectionalLight(0x9fe9ff, 1.1); rim.position.set(-3, 2, -4); scene.add(rim);
@@ -170,9 +171,9 @@
 
 <section class="mv" class:card={!bare} class:bare class:hidden={state === 'none'}>
   {#if !bare}<h2>{tx('3D-Modell', '3D model', 'Modèle 3D')}</h2>{/if}
-  <div class="canvas" bind:this={host}></div>
+  <div class="canvas" bind:this={host} style={height ? `height:${height}` : ""}></div>
   {#if state === 'loading'}<div class="status">{tx('Lädt Modell …', 'Loading model …', 'Chargement du modèle …')}</div>{/if}
-  <p class="hint">{tx('Ziehen dreht, Mausrad zoomt, Rechtsklick verschiebt.', 'Drag to rotate, wheel to zoom, right-drag to pan.', 'Glisser pour tourner, molette pour zoomer, clic droit pour déplacer.')}</p>
+  {#if !spin}<p class="hint">{tx('Ziehen dreht, Mausrad zoomt, Rechtsklick verschiebt.', 'Drag to rotate, wheel to zoom, right-drag to pan.', 'Glisser pour tourner, molette pour zoomer, clic droit pour déplacer.')}</p>{/if}
 </section>
 
 <style>

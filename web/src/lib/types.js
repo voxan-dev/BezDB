@@ -259,6 +259,7 @@ export const TYPES = {
 
 export const TOOLS = {
   customizer: { group: 'tools', de: 'Charakter-Customizer', en: 'Character customizer', fr: 'Création de personnage' },
+  compare: { group: 'tools', de: 'Vergleich (Merkliste)', en: 'Compare (watch list)', fr: 'Comparaison (liste)' },
   allmounts: { group: 'database', de: 'Alle Reittiere (3D)', en: 'All mounts (3D)', fr: 'Toutes les montures (3D)' },
 };
 
