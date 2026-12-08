@@ -23,6 +23,7 @@ Writes <out>/index.json {mounts|pets|decor|items: {jabbithole id: model key}}, p
 material]} and <out>/geo/<key>.bin (build_models.write_geo layout, no skin), <out>/tex/<hash>.tex.
 """
 import argparse, hashlib, importlib.util, json, os, re, sqlite3, struct, sys
+from array import array
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_models import H, parse_m3, write_geo  # noqa: E402
@@ -64,6 +65,44 @@ def colour_textures(data, texs):
     return out
 
 
+def material_layers(data, texs):
+    """Per material (hidden, [colour texture index per layer]). A material has up to four layers
+    (descriptions), mixed per vertex by the second vertex colour (byte 2 layer 0, byte 1 layer 1,
+    byte 0 layer 2, byte 3 layer 3). Effect materials (additive glow, holograms, light cones:
+    header +0x0c = 2, or +0x14 = 4 or 7) are left out, the viewer has no such shaders."""
+    q = lambda o: struct.unpack_from('<Q', data, o)[0]  # noqa: E731
+    mn, moff = q(0x1f0), q(0x1f8)
+    base = H + moff + mn * 0x30
+    out = []
+    for m in range(mn):
+        mo = H + moff + m * 0x30
+        kind, = struct.unpack_from('<I', data, mo + 0x0c)
+        fx, = struct.unpack_from('<I', data, mo + 0x14)
+        n, o = q(mo + 0x20), q(mo + 0x28)
+        layers = []
+        for k in range(min(n, 4)):
+            c, = struct.unpack_from('<H', data, base + o + k * 0x128)
+            ok = c < len(texs) and texs[c][1] == 0 and (texs[c][2] or texs[c][0] != 0xffff)
+            layers.append(c if ok else None)
+        out.append((kind == 2 or fx in (4, 7), layers))
+    return out
+
+
+LAYER_BYTE = (2, 1, 0, 3)
+
+
+def layer_weights(data):
+    """Second vertex colour (attribute 7, 4 bytes) of every vertex, or None."""
+    q = lambda o: struct.unpack_from('<Q', data, o)[0]  # noqa: E731
+    g = H + q(0x258)
+    nv, stride = struct.unpack_from('<IH', data, g + 0x18)
+    types, offs = data[g + 0x20:g + 0x2b], data[g + 0x2b:g + 0x36]
+    if types[7] != 4:
+        return None
+    base = g + 0xd0 + offs[7]
+    return [data[base + i * stride:base + i * stride + 4] for i in range(nv)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--index', required=True)
@@ -71,6 +110,7 @@ def main():
     ap.add_argument('--client-json', required=True)
     ap.add_argument('--jh', required=True)
     ap.add_argument('--out', required=True)
+    ap.add_argument('--resume', action='store_true', help='keep models already written (for runs cut short)')
     ap.add_argument('--lang', help='folder with en-US.bin / de-DE.bin (/ fr-FR.bin) for mount item names')
     a = ap.parse_args()
     import wslang
@@ -115,7 +155,7 @@ def main():
         for g in sorted(groups.get(c['creature2DisplayGroupId'], []), key=lambda g: -g.get('weight', 0)):
             d = dinfo.get(g['creature2DisplayInfoId'])
             if d and d['assetPath']:
-                tex = {d['modelTextureId%02d' % k]: d['assetTexture%02d' % k] for k in range(2)
+                tex = {d['modelTextureId%02d' % k]: d['assetTexture%02d' % k] for k in range(6)
                        if d.get('modelTextureId%02d' % k) and d.get('assetTexture%02d' % k)}
                 meshes = [d[k] for k in sorted(d) if k.startswith('modelMeshId') and d[k]]
                 return d['assetPath'], tex, meshes
@@ -272,6 +312,8 @@ def main():
     for kind, objs in want.items():
         for jid, (path, over, meshes) in objs.items():
             key = hashlib.sha1(json.dumps([path.lower(), sorted(over.items(), key=str), meshes], default=str).encode()).hexdigest()[:12]
+            if key not in done and a.resume and os.path.exists(os.path.join(out, 'm', key + '.json')):
+                done[key] = True
             if key not in done:
                 done[key] = False
                 data = read(path)
@@ -279,7 +321,8 @@ def main():
                     try:
                         meta, pos, uv, idx, _skin = parse_m3(data)
                         texs = m3_textures(data)
-                        cols = colour_textures(data, texs)
+                        layers = material_layers(data, texs)
+                        wts = layer_weights(data)
                     except Exception:  # noqa: BLE001
                         meta = None
                     if meta:
@@ -289,26 +332,46 @@ def main():
                         lfam = {fam(m) for m in mset}
                         subs = [s for s in meta['subs'] if not s[2] or (s[2] & 0xffff) in mset
                                 or (s[2] & 0x10000 and fam(s[2] & 0xffff) not in lfam)]
-                        tex = []
-                        for ci in cols:
+                        def resolve(ci):
                             if ci is None:
                                 # no colour texture of its own: a hoverboard's display colour (pieces + dye)
                                 pcs = board_atlas(over['*'], over.get('dye')) if over.get('*') else None
-                                tex.append({'p': pcs, 'r': over.get('ramps')} if pcs else None)
-                                continue
+                                return {'p': pcs, 'r': over.get('ramps')} if pcs else None
                             slot, _, p = texs[ci]
                             # '*': the display's colour replaces every replaceable colour texture
                             o = over.get(slot) or (over.get('*') if slot != 0xffff else None)
                             if o and o == over.get('*') and not read(o):
                                 # hoverboard colour: kept in region pieces (+ dye)
                                 pcs = board_atlas(o, over.get('dye'))
-                                tex.append({'p': pcs, 'r': over.get('ramps')} if pcs else None)
+                                return {'p': pcs, 'r': over.get('ramps')} if pcs else None
+                            return tex_file(o or p) if o or p else None
+
+                        # split every submesh by material layer (per triangle the layer with the
+                        # most vertex weight); effect materials are left out
+                        tex, vmat, nidx, osubs = [], {}, array('I'), []
+                        for first, count, _m, _p, mat in subs:
+                            hidden, lay = layers[mat] if mat < len(layers) else (False, [])
+                            if hidden:
                                 continue
-                            tex.append(tex_file(o or p) if o or p else None)
-                        if subs:
-                            write_geo(os.path.join(out, 'geo', key + '.bin'), pos, uv, idx)
-                            doc = {'nv': meta['nv'], 'ni': meta['ni'], 'scale': meta['scale'],
-                                   'subs': [[s[0], s[1], s[4]] for s in subs], 'tex': tex}
+                            lay = lay or [None]
+                            groups = {}
+                            if len(lay) > 1 and wts:
+                                for t in range(first, first + count, 3):
+                                    tri = idx[t:t + 3]
+                                    sc = [sum(wts[v][LAYER_BYTE[k]] for v in tri) for k in range(len(lay))]
+                                    groups.setdefault(max(range(len(lay)), key=sc.__getitem__), []).extend(tri)
+                            else:
+                                groups[0] = idx[first:first + count]
+                            for k, tris in sorted(groups.items()):
+                                if (mat, k) not in vmat:
+                                    ci = lay[k] if lay[k] is not None else next((c for c in lay if c is not None), None)
+                                    vmat[(mat, k)] = len(tex)
+                                    tex.append(resolve(ci))
+                                osubs.append([len(nidx), len(tris), vmat[(mat, k)]])
+                                nidx.extend(tris)
+                        if osubs:
+                            write_geo(os.path.join(out, 'geo', key + '.bin'), pos, uv, nidx)
+                            doc = {'nv': meta['nv'], 'ni': len(nidx), 'scale': meta['scale'], 'subs': osubs, 'tex': tex}
                             with open(os.path.join(out, 'm', key + '.json'), 'w') as fh:
                                 json.dump(doc, fh, separators=(',', ':'))
                             done[key] = True
