@@ -147,8 +147,9 @@ def _decode_jpeg(data, w, h, hdr, ctype):
     else:
         y, a = planes[0], planes[3]
         k = np.ones((sub[1], sub[1]))
-        co = np.kron(planes[1], k) - 128
-        cg = np.kron(planes[2], k) - 128
+        # chroma is stored YCoCg-R style (twice the range): halve it
+        co = (np.kron(planes[1], k) - 128) / 2
+        cg = (np.kron(planes[2], k) - 128) / 2
         t = y - cg
         img = np.stack([t + co, y + cg, t - co, a], -1)[:h, :w]
     return Image.fromarray(np.clip(np.rint(img), 0, 255).astype(np.uint8), 'RGBA')

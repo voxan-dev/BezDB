@@ -98,7 +98,7 @@
     // a material without a colour texture is mostly glass or a shield (Orbitron ball): drawn see-through
     // decal layers: drawn over the base with their alpha, pulled forward against z-fighting
     const decalOpts = { transparent: true, alphaTest: 0.03, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 };
-    const mats = maps.map((m, i) => new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide, onBeforeCompile: lutOn.has(i) ? withLut(lut) : desat, ...(decalSet.has(i) ? decalOpts : {}) }
+    const mats = maps.map((m, i) => new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide, ...(lutOn.has(i) ? { onBeforeCompile: withLut(lut) } : {}), ...(decalSet.has(i) ? decalOpts : {}) }
       : { color: 0xbfe9ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
     if (!mats.length) mats.push(new THREE.MeshStandardMaterial({ color: 0x8a8580 }));
     const idx2 = [], geo = new THREE.BufferGeometry();
@@ -147,11 +147,6 @@
     state = 'ok';
   }
 
-  // painted textures look oversaturated without the game's lighting: take a little colour out
-  function desat(sh) {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
-      '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722))), diffuseColor.rgb, .82);');
-  }
 
   // colour variants (Grinder (Blue) …): the display's 16x16x16 colour LUT, applied to the sRGB texture colour
   const lutTexture = (name) => fetch(`objects/tex/${name}.bin`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => {
@@ -165,8 +160,7 @@
     sh.fragmentShader = 'uniform highp sampler3D uLut;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec3 sc = pow(clamp(diffuseColor.rgb, 0., 1.), vec3(1. / 2.2));
       sc = texture(uLut, sc * (15. / 16.) + .5 / 16.).rgb;
-      diffuseColor.rgb = pow(sc, vec3(2.2));
-      diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722))), diffuseColor.rgb, .82);`);
+      diffuseColor.rgb = pow(sc, vec3(2.2));`);
   };
 
   onMount(() => {

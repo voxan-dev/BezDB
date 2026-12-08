@@ -114,7 +114,8 @@ function decodeJpeg(u8, w, h, hdr, ctype) {
       out[o] = planes[0][p0]; out[o + 1] = planes[1][y * strides[1] + x]; out[o + 2] = planes[2][y * strides[2] + x]; out[o + 3] = a;
     } else {
       const s = sub[1], ci = Math.floor(y / s) * strides[1] + Math.floor(x / s);
-      const Y = planes[0][p0], Co = planes[1][ci] - 128, Cg = planes[2][ci] - 128, t = Y - Cg;
+      // chroma is stored YCoCg-R style (twice the range): halve it
+      const Y = planes[0][p0], Co = (planes[1][ci] - 128) / 2, Cg = (planes[2][ci] - 128) / 2, t = Y - Cg;
       out[o] = t + Co; out[o + 1] = Y + Cg; out[o + 2] = t - Co; out[o + 3] = a;
     }
   }
