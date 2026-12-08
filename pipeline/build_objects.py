@@ -170,7 +170,11 @@ def main():
             if (m := creature(cid)):
                 want[kind][int(jid)] = m
     mesh_names = {r['ID']: re.sub(r'\d+$', '', r['EnumName'] or '') for r in table(db, 'ModelMesh')}
-    fam = lambda m: mesh_names.get(m, m)  # noqa: E731
+    # Base_Male/Base_Female and Mesh_CharacterNN are all whole-body variants of one family: a
+    # listed Mesh_Character06 (Equivar Technophage) hides the default Base_Male body (mane, leg
+    # wraps) and a listed Base_Male (Falkrin) hides the default Mesh_Character03
+    BODY = {'Base_Male', 'Base_Female', 'Mesh_Character'}
+    fam = lambda m: 'Body' if mesh_names.get(m) in BODY else mesh_names.get(m, m)  # noqa: E731
     mesh_full = {r['ID']: r['EnumName'] or '' for r in table(db, 'ModelMesh')}
     hooks = {r['ID']: r for r in table(db, 'HookAsset')}
     # decor: a creature prop (traps, ...) if it has one, else the hook asset (jabbithole's hookassetid
@@ -355,9 +359,12 @@ def main():
                         # a replacement body (Armor_Item03 and up, e.g. the Astrosaurus on the Velocirex
                         # rig) with no body or rider mesh listed: the rig's default meshes (body, crest,
                         # components) stay hidden, only the listed meshes show
-                        replaced = not lfam & {'Mesh_Character', 'Base_Male', 'Base_Female'} and any(
+                        replaced = 'Body' not in lfam and any(
                             fam(m) == 'Armor_Item' and int(re.sub(r'\D', '', mesh_full.get(m, '0')) or 0) >= 3 for m in mset)
-                        subs = [s for s in meta['subs'] if not s[2] or (s[2] & 0xffff) in mset
+                        # FXn meshes are extras (flower cards, crystals): only when the display lists
+                        # them (Primal Strider), never by default (pink cards on the Equivar)
+                        subs = [s for s in meta['subs'] if fam(s[2] & 0xffff) != 'FX' or (s[2] & 0xffff) in mset]
+                        subs = [s for s in subs if not s[2] or (s[2] & 0xffff) in mset
                                 or (not replaced and s[2] & 0x10000 and fam(s[2] & 0xffff) not in lfam)]
                         def resolve(ci):
                             if ci is None:
@@ -375,7 +382,7 @@ def main():
 
                         # split every submesh by material layer (per triangle the layer with the
                         # most vertex weight); effect materials are left out
-                        tex, vmat, vslot, nidx, osubs, decals = [], {}, {}, array('I'), [], set()
+                        tex, vmat, vslot, nidx, osubs, decals, adds, fxmats = [], {}, {}, array('I'), [], set(), set(), set()
 
                         def is_decal(ci):
                             if ci is None:
@@ -386,7 +393,7 @@ def main():
                         def lut_on(mat, k):
                             sl, mask = vslot.get((mat, k)), over['lut'][1]
                             return sl is not None and sl != 0xffff and (not mask or mask >> sl & 1)
-                        for first, count, _m, _p, mat in subs:
+                        for first, count, msh, _p, mat in subs:
                             hidden, lay = layers[mat] if mat < len(layers) else (False, [])
                             if hidden:
                                 continue
@@ -408,7 +415,14 @@ def main():
                                     vslot[(mat, k)] = texs[ci][0] if ci is not None else None
                                     if k and is_decal(lay[k]):
                                         decals.add(len(tex))
+                                    # FX textures (Art\FX\: lightning, glow) are light, not paint: drawn
+                                    # additively, black = see-through (Orbitron's shock shell)
+                                    if ci is not None and texs[ci][0] == 0xffff and '\\fx\\' in (texs[ci][2] or '').lower():
+                                        adds.add(len(tex))
                                     tex.append(resolve(ci))
+                                # the display's FX meshes (crystals, glow pieces) are drawn see-through
+                                if fam(msh & 0xffff) == 'FX' and vmat[(mat, k)] not in adds:
+                                    fxmats.add(vmat[(mat, k)])
                                 osubs.append([len(nidx), len(tris), vmat[(mat, k)]])
                                 nidx.extend(tris)
                         lut = over.get('lut')
@@ -418,6 +432,10 @@ def main():
                             doc = {'nv': meta['nv'], 'ni': len(nidx), 'scale': meta['scale'], 'subs': osubs, 'tex': tex}
                             if decals:
                                 doc['decal'] = sorted(decals)
+                            if adds:
+                                doc['add'] = sorted(adds)
+                            if fxmats - decals:
+                                doc['fx'] = sorted(fxmats - decals)
                             if lut_file:
                                 doc['lut'] = {'t': lut_file, 'm': sorted({vmat[mk] for mk in vmat if lut_on(mk[0], mk[1])})}
                             with open(os.path.join(out, 'm', key + '.json'), 'w') as fh:
