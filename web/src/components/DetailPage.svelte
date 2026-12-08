@@ -154,6 +154,15 @@
   const otherName = $derived(altName(d));
   const asideShow = $derived(d && ((d.attrs?.length && type !== 'items') || d.coords?.length));
   const hasModel = ['mounts', 'pets', 'decor', 'items'].includes(type);
+  // remarks on names the game itself left inconsistent (shown under the facts)
+  const TYPE_NOTES = {
+    'Token - Weapon - Paddles': {
+      de: 'Originalname aus dem Spielclient. Die Medic-Waffen hießen früher „Defibrillatoren“ (Paddles) und wurden später in „Resonatoren“ umbenannt; bei dieser Marke haben die Entwickler die Umbenennung vergessen.',
+      en: 'Original name from the game client. Medic weapons were once called “Paddles” and later renamed “Resonators”; the developers missed the rename for this token.',
+      fr: 'Nom d’origine du client. Les armes de toubib s’appelaient autrefois « Défibrillateurs » avant d’être renommées « Résonateurs » ; les développeurs ont oublié de renommer ce jeton.',
+    },
+  };
+  const typeNote = $derived(type === 'items' && d && lookups ? TYPE_NOTES[lookups.item_types?.[d.item_type_id]?.n] : null);
   const hasLeft = $derived(type === 'items' || hasModel || !!lead);
   const leadEntry = $derived(texts.find(([l]) => !l));
   const lead = $derived(leadEntry?.[1]);
@@ -212,6 +221,7 @@
               <dl>
                 {#each facts as [label, v]}<div class="fr"><dt>{L(label)}</dt><dd>{@render val(v)}</dd></div>{/each}
               </dl>
+              {#if typeNote}<p class="note">{L(typeNote)}</p>{/if}
             </section>
           {/if}
         </div>
@@ -315,6 +325,7 @@
   .raw dl { margin-top: .8rem; font-size: .8rem; font-family: var(--mono); grid-template-columns: auto 1fr; gap: .2rem 1rem; }
   .raw dd { text-align: left; }
   .more { font-size: .82rem; margin: .6rem 0 0; }
+  .note { margin: .7rem 0 0; font-size: .82rem; color: var(--muted); line-height: 1.5; border-left: 2px solid var(--brand); padding-left: .6rem; }
   .loading { padding: 4rem 0; color: var(--muted); }
   @media (max-width: 900px) { .layout, .withmodel .hero-in { grid-template-columns: 1fr; } }
 </style>
