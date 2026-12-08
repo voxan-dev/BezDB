@@ -405,7 +405,7 @@ def main():
 
                         # split every submesh by material layer (per triangle the layer with the
                         # most vertex weight); effect materials are left out
-                        tex, vmat, vslot, nidx, osubs, decals, adds, fxmats, nrms, acut = [], {}, {}, array('I'), [], set(), set(), set(), {}, set()
+                        tex, vmat, vslot, nidx, osubs, decals, adds, fxmats, nrms, acut, b1 = [], {}, {}, array('I'), [], set(), set(), set(), {}, set(), set()
 
                         def is_decal(ci):
                             if ci is None:
@@ -448,6 +448,9 @@ def main():
                                     # fence shell of the Orbitron (Freelancer))
                                     elif blend == 2:
                                         acut.add(len(tex))
+                                    elif blend == 1:
+                                        # mode 1: the viewer draws a dark texture (snowflakes on black) as light
+                                        b1.add(len(tex))
                                     tex.append(resolve(ci))
                                     # the normal map's alpha cuts out mane strands and fringes (Equivar):
                                     # the viewer looks at it and uses it where it is a cut-out mask
@@ -482,6 +485,8 @@ def main():
                                 doc['decal'] = sorted(decals)
                             if adds:
                                 doc['add'] = sorted(adds)
+                            if b1 - decals:
+                                doc['b1'] = sorted(b1 - decals)
                             if acut - decals:
                                 doc['acut'] = sorted(acut - decals)
                             if nrms:

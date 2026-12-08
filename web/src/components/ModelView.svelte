@@ -71,10 +71,20 @@
       texCache.set(key, (pieces ? atlas(name, keepAlpha) : fetch(`objects/tex/${name}.tex`).then((r) => r.arrayBuffer()).then(decodeTex)).then((t) => {
         const px = new Uint8ClampedArray(t.data);
         if (!keepAlpha) for (let i = 3; i < px.length; i += 4) px[i] = 255; // alpha holds material data, not opacity (decals: opacity)
+        else if (!pieces) {
+          // opacity is often stored low (chain-link fence: at most ~122): stretched to the full range
+          let mx = 1;
+          for (let i = 3; i < px.length; i += 4) mx = Math.max(mx, px[i]);
+          if (mx < 200) for (let i = 3; i < px.length; i += 4) px[i] = Math.min(255, (px[i] * 255) / mx);
+        }
+        // "dark": nearly all black (snowflakes on black), not just a dark skin (Equivar (Midnight))
+        let black = 0;
+        for (let i = 0; i < px.length; i += 64) if (px[i] + px[i + 1] + px[i + 2] < 30) black++;
+        const dark = black > (px.length / 64) * 0.85;
         const tx = new THREE.DataTexture(px, t.width, t.height, THREE.RGBAFormat);
         tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
         tx.generateMipmaps = true; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.anisotropy = 4;
-        tx.needsUpdate = true;
+        tx.needsUpdate = true; tx.userData.dark = dark;
         return tx;
       }).catch(() => null));
     }
@@ -84,20 +94,22 @@
   // a normal map whose alpha is a cut-out mask (mostly opaque, a few % fully clear: Equivar mane strands,
   // leg fringes) becomes an alpha map; other normal maps (alpha = something else) give null
   const cutCache = new Map();
-  function cutMask(name) {
-    if (!cutCache.has(name)) cutCache.set(name, decodeUrl(name).then((t) => {
+  const drift = new Set(); // snow textures, scrolled every frame
+  function cutMask(name, force = false) {
+    const ck = name + (force ? '!' : '');
+    if (!cutCache.has(ck)) cutCache.set(ck, decodeUrl(name).then((t) => {
       if (!t) return null;
       const d = t.data, n = d.length / 4;
       let clear = 0, solid = 0;
       for (let k = 3; k < d.length; k += 4) { if (d[k] < 16) clear++; else if (d[k] > 239) solid++; }
-      if (clear < n * 0.003 || solid < n * 0.6 || clear + solid < n * 0.97) return null;
+      if (!force && (clear < n * 0.003 || solid < n * 0.6 || clear + solid < n * 0.97)) return null;
       const px = new Uint8Array(d.length);
       for (let k = 0; k < d.length; k += 4) px[k] = px[k + 1] = px[k + 2] = px[k + 3] = d[k + 3];
       const tx = new THREE.DataTexture(px, t.width, t.height, THREE.RGBAFormat);
       tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.generateMipmaps = true; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.needsUpdate = true;
       return tx;
     }));
-    return cutCache.get(name);
+    return cutCache.get(ck);
   }
 
   async function load() {
@@ -123,9 +135,9 @@
     const fxSet = new Set(meta.fx || []);
     // acut: cut out by the colour texture's own alpha (chain-link fence)
     const acutSet = new Set(meta.acut || []);
-    const [maps, lut] = await Promise.all([Promise.all(meta.tex.map((t, i) => (t ? texture(t, decalSet.has(i) || acutSet.has(i)) : null))), meta.lut ? lutTexture(meta.lut.t) : null]);
+    const [maps, lut] = await Promise.all([Promise.all(meta.tex.map((t, i) => (t ? texture(t, decalSet.has(i) || (acutSet.has(i) && !(meta.nrm || {})[i])) : null))), meta.lut ? lutTexture(meta.lut.t) : null]);
     const nrm = meta.nrm || {};
-    const cuts = await Promise.all(meta.tex.map((t, i) => (nrm[i] ? cutMask(nrm[i]) : null)));
+    const cuts = await Promise.all(meta.tex.map((t, i) => (nrm[i] ? cutMask(nrm[i], acutSet.has(i)) : null)));
     if (my !== token) return;
     const lutOn = new Set(lut ? meta.lut.m : []);
     // a material without a colour texture is mostly glass or a shield (Orbitron ball): drawn see-through
@@ -133,7 +145,12 @@
     const decalOpts = { transparent: true, alphaTest: 0.03, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 };
     // FX layers (lightning, glow): light added on top, black stays see-through
     const addSet = new Set(meta.add || []);
-    const mats = maps.map((m, i) => addSet.has(i) && m ? new THREE.MeshBasicMaterial({ map: m, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
+    // mode-1 materials with a dark texture (snowflakes): light added on top, drifting downwards
+    const b1Set = new Set(meta.b1 || []);
+    const glow = (i, m) => m && (addSet.has(i) || (b1Set.has(i) && m.userData.dark));
+    drift.clear();
+    maps.forEach((m, i) => { if (m && b1Set.has(i) && m.userData.dark) drift.add(m); });
+    const mats = maps.map((m, i) => glow(i, m) ? new THREE.MeshBasicMaterial({ map: m, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
       : new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide, ...(lutOn.has(i) ? { onBeforeCompile: withLut(lut) } : {}), ...(decalSet.has(i) ? decalOpts : {}), ...(fxSet.has(i) ? { transparent: true, opacity: 0.78, depthWrite: false } : {}), ...(cuts[i] ? { alphaMap: cuts[i], alphaTest: 0.5 } : {}), ...(acutSet.has(i) ? { alphaTest: 0.5 } : {}) }
       : { color: 0xe8f6ff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
     if (!mats.length) mats.push(new THREE.MeshStandardMaterial({ color: 0x8a8580 }));
@@ -220,7 +237,7 @@
       renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     };
     const ro = new ResizeObserver(resize); ro.observe(host); resize();
-    renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+    renderer.setAnimationLoop(() => { for (const t of drift) t.offset.y += 0.0015; controls.update(); renderer.render(scene, camera); });
     return () => { ro.disconnect(); renderer.setAnimationLoop(null); renderer.dispose(); controls.dispose(); };
   });
 
