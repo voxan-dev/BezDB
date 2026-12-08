@@ -4,7 +4,7 @@ const cache = new Map();
 
 function load(path) {
   if (!cache.has(path)) {
-    const p = fetch(`data/${path}`).then((r) => {
+    const p = fetch(`data/${path}`, { cache: "no-cache" }).then((r) => {
       if (!r.ok) throw new Error(`${path}: ${r.status}`);
       return r.json();
     });

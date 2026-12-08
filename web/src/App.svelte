@@ -56,6 +56,8 @@
   const parts = $derived(app.route.parts);
   const type = $derived(parts[0]);
   let menu = $state(null);
+  let drawer = $state(false);   // phone menu
+  $effect(() => { app.route; drawer = false; });
 
   $effect(() => {
     const ty = TYPES[type];
@@ -139,7 +141,73 @@
       <button class:on={app.lang === 'en'} onclick={() => setLang('en')}>EN</button>
       <button class:on={app.lang === 'fr'} onclick={() => setLang('fr')}>FR</button>
     </div>
+    <button class="burger" aria-label={tx('Menü', 'Menu', 'Menu')} aria-expanded={drawer} onclick={() => (drawer = !drawer)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">{#if drawer}<path d="M6 6l12 12M18 6 6 18" />{:else}<path d="M4 7h16M4 12h16M4 17h16" />{/if}</svg>
+    </button>
   </div>
+  {#if drawer}
+    <div class="drawer">
+      {#each GROUPS as g}
+        <section>
+          <h2>{L(g)}</h2>
+          {#each Object.entries(TYPES).filter(([, v]) => v.group === g.key) as [k, v]}
+            {#if k === 'items' && tree}
+              <details>
+                <summary>{L(v)}</summary>
+                <a class="all" href="#/items">{tx('Alle Gegenstände', 'All items', 'Tous les objets')}</a>
+                {#each tree as f}
+                  {@const one = f.cats.length === 1 ? f.cats[0] : null}
+                  {#if f.cats.length > 1 || one?.slots.length > 1}
+                    <details class="in">
+                      <summary>{nm(f.o)}</summary>
+                      <a class="all" href="#/items?fam={f.id}">{tx('Alle', 'All', 'Tous')}: {nm(f.o)}</a>
+                      {#if f.cats.length > 1}
+                        {#each byName(f.cats, catName) as c}
+                          {#if c.slots.length > 1}
+                            <details class="in">
+                              <summary>{catName(c)}</summary>
+                              <a class="all" href="#/items?fam={f.id}&cat={c.id}">{tx('Alle', 'All', 'Tous')}: {catName(c)}</a>
+                              {#each ordered(c.slots) as sl}<a href="#/items?{sl.q}">{nm(sl.o)}</a>{/each}
+                            </details>
+                          {:else}
+                            <a href="#/items?fam={f.id}&cat={c.id}">{catName(c)}</a>
+                          {/if}
+                        {/each}
+                      {:else}
+                        {#each ordered(one.slots) as sl}<a href="#/items?{sl.q}">{nm(sl.o)}</a>{/each}
+                      {/if}
+                    </details>
+                  {:else}
+                    <a href="#/items?fam={f.id}">{nm(f.o)}</a>
+                  {/if}
+                {/each}
+              </details>
+            {:else}
+              <a href="#/{k}">{L(v)}</a>
+            {/if}
+          {/each}
+          {#each Object.entries(TOOLS).filter(([, v]) => v.group === g.key) as [k, v]}
+            <a href="#/{k}">{L(v)}</a>
+          {/each}
+        </section>
+      {/each}
+      <section class="opts">
+        <h2>{tx('Einstellungen', 'Settings', 'Réglages')}</h2>
+        <div class="lang" role="group" aria-label="Sprache / Language">
+          <button class:on={app.lang === 'de'} onclick={() => setLang('de')}>DE</button>
+          <button class:on={app.lang === 'en'} onclick={() => setLang('en')}>EN</button>
+          <button class:on={app.lang === 'fr'} onclick={() => setLang('fr')}>FR</button>
+        </div>
+        <label>{tx('Untertitel', 'Subtitles', 'Sous-titres')}
+          <select value={app.sub} onchange={(e) => setSub(e.currentTarget.value)}>
+            <option value="auto">{tx('Automatisch', 'Automatic', 'Automatique')}</option>
+            <option value="de">Deutsch</option><option value="en">English</option><option value="fr">Français</option>
+            <option value="off">{tx('Aus', 'Off', 'Aucun')}</option>
+          </select>
+        </label>
+      </section>
+    </div>
+  {/if}
 </header>
 
 <main>
@@ -212,5 +280,26 @@
   main { min-height: calc(100vh - 200px); }
   .foot { margin-top: 4rem; padding: 2rem max(1.25rem, calc((100% - var(--maxw)) / 2 + 1.25rem)) 3rem; background: #0c0b0a; border-top: 1px solid var(--line); font-size: .82rem; color: var(--text-2); }
   .foot p { margin: .3rem 0; }
-  @media (max-width: 860px) { .nav { display: none; } .bar { gap: .7rem; } }
+  .burger { display: none; background: none; border: 0; color: var(--text-2); padding: .35rem; cursor: pointer; }
+  .burger svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .drawer { border-top: 1px solid var(--line); max-height: calc(100dvh - 57px); overflow-y: auto; padding: .4rem 1rem 1.5rem; background: #0c0b0a; }
+  .drawer section { padding: .6rem 0; border-bottom: 1px solid var(--line); }
+  .drawer h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: .2rem 0 .3rem; }
+  .drawer a, .drawer summary { display: block; padding: .6rem .2rem; color: var(--text); font-size: 1rem; cursor: pointer; }
+  .drawer a:hover { text-decoration: none; color: var(--brand); }
+  .drawer summary { list-style: none; display: flex; justify-content: space-between; }
+  .drawer summary::-webkit-details-marker { display: none; }
+  .drawer summary::after { content: '▸'; color: var(--muted); transition: transform .15s; }
+  .drawer details[open] > summary::after { transform: rotate(90deg); }
+  .drawer details > :not(summary) { margin-left: .9rem; }
+  .drawer .all { color: var(--accent); }
+  .drawer .opts { display: grid; gap: .7rem; border-bottom: 0; }
+  .drawer .opts label { display: flex; align-items: center; justify-content: space-between; color: var(--text-2); }
+  .drawer .lang { justify-self: start; }
+  @media (max-width: 860px) {
+    .nav, .bar > .sub, .bar > .lang { display: none; }
+    .burger { display: block; }
+    .bar { gap: .6rem; padding: .4rem .8rem; }
+  }
+  @media (max-width: 420px) { .lt small { display: none; } .logo { font-size: 1.3rem; } }
 </style>

@@ -24,7 +24,7 @@
   // showcase: a random mount turning in 3D, with a link to its page
   let pool = $state([]);
   let pick = $state(null);
-  Promise.all([fetch('objects/index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null), list('mounts')]).then(([idx, mounts]) => {
+  Promise.all([fetch('objects/index.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null), list('mounts')]).then(([idx, mounts]) => {
     if (!idx) return;
     pool = mounts.filter((m) => idx.mounts?.[m.id]).map((m) => ({ ...m, t: 'mounts' }));
     next();

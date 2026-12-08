@@ -123,6 +123,8 @@
   });
 
   function changed() { page = 0; }
+  let showF = $state(false);   // phones: the filters beyond the text box fold away
+  const active = $derived(Object.values(sel).filter((v) => v !== '').length + Object.values(ranges).filter((r) => r.min !== '' || r.max !== '').length + quality.size);
   function toggleQ(q) { const s = new Set(quality); s.has(q) ? s.delete(q) : s.add(q); quality = s; changed(); }
   function setSort(k) { sort = sort[0] === k ? [k, -sort[1]] : [k, T.cols.find((c) => c.k === k)?.kind === 'num' ? -1 : 1]; changed(); }
   function reset() {
@@ -140,8 +142,11 @@
     {#if rows}<span class="total">{num(filtered.length)} {t('of')} {num(rows.length)}</span>{/if}
   </div>
 
-  <div class="filters card">
-    <input class="text" type="search" bind:value={text} oninput={changed} placeholder={t('filter')} />
+  <div class="filters card" class:open={showF}>
+    <div class="trow">
+      <input class="text" type="search" bind:value={text} oninput={changed} placeholder={t('filter')} />
+      <button class="ftoggle ghost" aria-expanded={showF} onclick={() => (showF = !showF)}>{tx('Filter', 'Filters', 'Filtres')}{#if active} ({active}){/if} {showF ? '▴' : '▾'}</button>
+    </div>
     {#each T.cols.filter((c) => c.filter && c.kind !== 'quality' && (options[c.k]?.length > 1 || sel[c.k] !== '' || !rows)) as c}
       <label class="f">
         <span>{L(c)}</span>
@@ -284,6 +289,14 @@
   .pager { display: flex; justify-content: center; align-items: center; gap: .4rem; margin: 1.2rem 0; font-variant-numeric: tabular-nums; }
   .pager span { padding: 0 .8rem; color: var(--text-2); }
   .skeleton { display: grid; gap: .4rem; } .skeleton div { height: 42px; border-radius: var(--r); background: linear-gradient(90deg, var(--surface-1), var(--surface-2), var(--surface-1)); background-size: 200% 100%; animation: sh 1.2s infinite; }
+  .trow { display: contents; }
+  .ftoggle { display: none; }
+  @media (max-width: 640px) {
+    .trow { display: flex; gap: .5rem; width: 100%; } .trow .text { flex: 1; min-width: 0; }
+    .ftoggle { display: block; white-space: nowrap; }
+    .filters:not(.open) > :not(.trow) { display: none; }
+    td { padding: .3rem .45rem; } td.name small { display: none; }
+  }
   @media (max-width: 640px) { h1 { font-size: 1.5rem; } .head { flex-direction: column; gap: .2rem; } .f, .f select { width: 100%; max-width: none; } .actions { margin-left: 0; } }
   @keyframes sh { to { background-position: -200% 0; } }
 </style>

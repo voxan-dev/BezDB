@@ -18,7 +18,7 @@ texture with that modelTextureId), u16 kind (0 colour, 1 normal), ..., +0x10 u64
 (UTF-16 chars), +0x18 u64 offset of the path behind the table. A material names its colour
 and normal texture through its descriptions (see colour_textures).
 
-Writes <out>/index.json {mounts|pets|decor|items: {jabbithole id: model key}}, per model
+Writes <out>/index.json {mounts|pets|decor: {jabbithole id: model key}, items|mountitems: {game id: model key}}, per model
 <out>/m/<key>.json {nv, ni, scale, subs: [[first index, count, material]], tex: [texture per
 material]} and <out>/geo/<key>.bin (build_models.write_geo layout, no skin), <out>/tex/<hash>.tex.
 """
@@ -167,6 +167,7 @@ def main():
                 want[kind][int(jid)] = m
     mesh_names = {r['ID']: re.sub(r'\d+$', '', r['EnumName'] or '') for r in table(db, 'ModelMesh')}
     fam = lambda m: mesh_names.get(m, m)  # noqa: E731
+    mesh_full = {r['ID']: r['EnumName'] or '' for r in table(db, 'ModelMesh')}
     hooks = {r['ID']: r for r in table(db, 'HookAsset')}
     # decor: a creature prop (traps, ...) if it has one, else the hook asset (jabbithole's hookassetid
     # or, where that is 0, HousingDecorInfo.hookAssetId)
@@ -249,9 +250,10 @@ def main():
                     return board(e2['dataBits04']) if e2.get('dataBits04') else creature(e2['dataBits00'])
         return None
 
-    for jid, gid in jh.execute('select id, game_id from items'):
+    # item pages are keyed by game id (Item2.ID), so is this index
+    for gid in items:
         if (m := item_model(gid) or mount_item(gid)):
-            want['items'][int(jid)] = m
+            want['items'][gid] = m
     # every mount item of the client (Jabbithole lacks the later ones): by game id, with names
     want['mountitems'] = {}
     mount_list = []
@@ -330,8 +332,13 @@ def main():
                         # a family with a listed mesh shows that one, else its default (bit 0x10000)
                         mset = {m & 0xffff for m in meshes}
                         lfam = {fam(m) for m in mset}
+                        # a replacement body (Armor_Item03 and up, e.g. the Astrosaurus on the Velocirex
+                        # rig) with no body or rider mesh listed: the rig's default meshes (body, crest,
+                        # components) stay hidden, only the listed meshes show
+                        replaced = not lfam & {'Mesh_Character', 'Base_Male', 'Base_Female'} and any(
+                            fam(m) == 'Armor_Item' and int(re.sub(r'\D', '', mesh_full.get(m, '0')) or 0) >= 3 for m in mset)
                         subs = [s for s in meta['subs'] if not s[2] or (s[2] & 0xffff) in mset
-                                or (s[2] & 0x10000 and fam(s[2] & 0xffff) not in lfam)]
+                                or (not replaced and s[2] & 0x10000 and fam(s[2] & 0xffff) not in lfam)]
                         def resolve(ci):
                             if ci is None:
                                 # no colour texture of its own: a hoverboard's display colour (pieces + dye)

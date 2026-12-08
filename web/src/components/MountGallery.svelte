@@ -9,7 +9,7 @@
   let list = $state(null);
   let q = $state('');
   let sel = $state(null);
-  fetch('objects/mountitems.json').then((r) => (r.ok ? r.json() : [])).then((d) => {
+  fetch('objects/mountitems.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).then((d) => {
     // one entry per name: provisionary licences and packages repeat a mount
     const seen = new Set();
     list = d.filter((m) => m.n && !seen.has(m.n) && seen.add(m.n));

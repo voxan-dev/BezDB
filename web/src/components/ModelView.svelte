@@ -14,7 +14,7 @@
   let token = 0;
 
   let indexP = null;
-  const index = () => (indexP ||= fetch('objects/index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  const index = () => (indexP ||= fetch('objects/index.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
   const texCache = new Map();
   const decodeUrl = (t) => fetch(`objects/tex/${t}.tex`).then((r) => r.arrayBuffer()).then(decodeTex).catch(() => null);
   // hoverboards: pieces [x, y, w, h, colour, decal, dye] on a 1024 atlas; the dye map's value band picks one of
@@ -80,8 +80,8 @@
     const key = idx?.[kind]?.[id];
     if (!key) { if (my === token) state = 'none'; return; }
     const [meta, buf] = await Promise.all([
-      fetch(`objects/m/${key}.json`).then((r) => r.json()),
-      fetch(`objects/geo/${key}.bin`).then((r) => r.arrayBuffer()),
+      fetch(`objects/m/${key}.json`, { cache: "no-cache" }).then((r) => r.json()),
+      fetch(`objects/geo/${key}.bin`, { cache: "no-cache" }).then((r) => r.arrayBuffer()),
     ]).catch(() => [null, null]);
     if (!meta || my !== token) { if (my === token) state = 'none'; return; }
     const nv = meta.nv, ni = meta.ni;
@@ -94,7 +94,7 @@
     const maps = await Promise.all(meta.tex.map((t) => (t ? texture(t) : null)));
     if (my !== token) return;
     // a material without a colour texture is mostly glass or a shield (Orbitron ball): drawn see-through
-    const mats = maps.map((m) => new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.7, metalness: 0.05, side: THREE.DoubleSide }
+    const mats = maps.map((m) => new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide, onBeforeCompile: desat }
       : { color: 0xbfe9ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
     if (!mats.length) mats.push(new THREE.MeshStandardMaterial({ color: 0x8a8580 }));
     const idx2 = [], geo = new THREE.BufferGeometry();
@@ -143,19 +143,27 @@
     state = 'ok';
   }
 
+  // painted textures look oversaturated without the game's lighting: take a little colour out
+  function desat(sh) {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722))), diffuseColor.rgb, .82);');
+  }
+
   onMount(() => {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // closer to the game's look: filmic tone curve, warm sun, neutral sky (no coloured rim light)
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     host.appendChild(renderer.domElement);
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(32, 1, 0.05, 100);
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     if (spin) { controls.autoRotate = true; controls.autoRotateSpeed = 1.6; controls.addEventListener('start', () => (controls.autoRotate = false)); }
-    scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3226, 1.7));
-    const keyL = new THREE.DirectionalLight(0xffffff, 2.2); keyL.position.set(2, 4, 5); scene.add(keyL);
-    const rim = new THREE.DirectionalLight(0x9fe9ff, 1.1); rim.position.set(-3, 2, -4); scene.add(rim);
+    scene.add(new THREE.HemisphereLight(0xf3f0ea, 0x2c2a26, 1.6));
+    const keyL = new THREE.DirectionalLight(0xfff0dc, 2.6); keyL.position.set(2, 4, 5); scene.add(keyL);
+    const rim = new THREE.DirectionalLight(0xe6ecf5, 0.7); rim.position.set(-3, 2, -4); scene.add(rim);
     root = new THREE.Group(); scene.add(root);
     const resize = () => {
       const w = host.clientWidth, h = host.clientHeight;
