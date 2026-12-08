@@ -65,8 +65,24 @@ def colour_textures(data, texs):
     return out
 
 
+def uv_set2(data):
+    """The second UV set (vertex attribute 9) as [u, v, ...], or None."""
+    q = lambda o: struct.unpack_from('<Q', data, o)[0]  # noqa: E731
+    if q(0x250) < 1:
+        return None
+    g = H + q(0x258)
+    nv, stride = struct.unpack_from('<IH', data, g + 0x18)
+    if data[g + 0x20 + 9] != 5:
+        return None
+    o9, base = data[g + 0x2b + 9], g + 0xd0
+    out = array('f')
+    for i in range(nv):
+        out.extend(struct.unpack_from('<2e', data, base + i * stride + o9))
+    return out
+
+
 def material_layers(data, texs):
-    """Per material (hidden, [colour texture index per layer]). A material has up to four layers
+    """Per material (hidden, [colour texture index per layer], [normal texture index per layer]). A material has up to four layers
     (descriptions), mixed per vertex by the second vertex colour (byte 2 layer 0, byte 1 layer 1,
     byte 0 layer 2, byte 3 layer 3). Effect materials (additive glow, holograms, light cones:
     header +0x0c = 2, or +0x14 = 4 or 7) are left out, the viewer has no such shaders."""
@@ -79,12 +95,15 @@ def material_layers(data, texs):
         kind, = struct.unpack_from('<I', data, mo + 0x0c)
         fx, = struct.unpack_from('<I', data, mo + 0x14)
         n, o = q(mo + 0x20), q(mo + 0x28)
-        layers = []
+        layers, norms = [], []
         for k in range(min(n, 4)):
-            c, = struct.unpack_from('<H', data, base + o + k * 0x128)
+            c, nm = struct.unpack_from('<HH', data, base + o + k * 0x128)
             ok = c < len(texs) and texs[c][1] == 0 and (texs[c][2] or texs[c][0] != 0xffff)
             layers.append(c if ok else None)
-        out.append((kind == 2 or fx in (4, 7), layers))
+            norms.append(nm if nm < len(texs) and texs[nm][1] == 1 else None)
+        # a fx-7 material with only blank textures is a glass shell (Orbitron ball): drawn as glass
+        blank = layers and all(c is not None and '\\blank' in (texs[c][2] or '').lower() for c in layers)
+        out.append(('glass' if fx == 7 and blank and kind != 2 else kind == 2 or fx in (4, 7), layers, norms))
     return out
 
 
@@ -349,6 +368,7 @@ def main():
                         texs = m3_textures(data)
                         layers = material_layers(data, texs)
                         wts = layer_weights(data)
+                        uv2 = uv_set2(data)
                     except Exception:  # noqa: BLE001
                         meta = None
                     if meta:
@@ -382,7 +402,7 @@ def main():
 
                         # split every submesh by material layer (per triangle the layer with the
                         # most vertex weight); effect materials are left out
-                        tex, vmat, vslot, nidx, osubs, decals, adds, fxmats = [], {}, {}, array('I'), [], set(), set(), set()
+                        tex, vmat, vslot, nidx, osubs, decals, adds, fxmats, nrms = [], {}, {}, array('I'), [], set(), set(), set(), {}
 
                         def is_decal(ci):
                             if ci is None:
@@ -394,8 +414,10 @@ def main():
                             sl, mask = vslot.get((mat, k)), over['lut'][1]
                             return sl is not None and sl != 0xffff and (not mask or mask >> sl & 1)
                         for first, count, msh, _p, mat in subs:
-                            hidden, lay = layers[mat] if mat < len(layers) else (False, [])
-                            if hidden:
+                            hidden, lay, nrm = layers[mat] if mat < len(layers) else (False, [], [])
+                            if hidden == 'glass':
+                                lay, nrm = [None], []
+                            elif hidden:
                                 continue
                             lay = lay or [None]
                             groups = {}
@@ -420,20 +442,41 @@ def main():
                                     if ci is not None and texs[ci][0] == 0xffff and '\\fx\\' in (texs[ci][2] or '').lower():
                                         adds.add(len(tex))
                                     tex.append(resolve(ci))
+                                    # the normal map's alpha cuts out mane strands and fringes (Equivar):
+                                    # the viewer looks at it and uses it where it is a cut-out mask
+                                    ni = nrm[k] if k < len(nrm) else None
+                                    if ni is not None:
+                                        np_ = over.get(texs[ni][0]) if texs[ni][0] != 0xffff else None
+                                        nh = tex_file(np_ or texs[ni][2]) if (np_ or texs[ni][2]) else None
+                                        if nh:
+                                            nrms[len(tex) - 1] = nh
                                 # the display's FX meshes (crystals, glow pieces) are drawn see-through
                                 if fam(msh & 0xffff) == 'FX' and vmat[(mat, k)] not in adds:
                                     fxmats.add(vmat[(mat, k)])
+                                if k and uv2 is not None and isinstance(tex[vmat[(mat, k)]], dict):
+                                    # a hoverboard's second layer is its decal (GoGo bunny): it samples
+                                    # the decal pieces of the atlas through the second UV set
+                                    decals.add(vmat[(mat, k)])
+                                    remap = {}
+                                    for v in tris:
+                                        if v not in remap:
+                                            remap[v] = len(pos) // 3
+                                            pos.extend(pos[3 * v:3 * v + 3])
+                                            uv.extend(uv2[2 * v:2 * v + 2])
+                                    tris = [remap[v] for v in tris]
                                 osubs.append([len(nidx), len(tris), vmat[(mat, k)]])
                                 nidx.extend(tris)
                         lut = over.get('lut')
                         lut_file = lut_tex(lut[0]) if lut else None
                         if osubs:
                             write_geo(os.path.join(out, 'geo', key + '.bin'), pos, uv, nidx)
-                            doc = {'nv': meta['nv'], 'ni': len(nidx), 'scale': meta['scale'], 'subs': osubs, 'tex': tex}
+                            doc = {'nv': len(pos) // 3, 'ni': len(nidx), 'scale': meta['scale'], 'subs': osubs, 'tex': tex}
                             if decals:
                                 doc['decal'] = sorted(decals)
                             if adds:
                                 doc['add'] = sorted(adds)
+                            if nrms:
+                                doc['nrm'] = {str(k): v for k, v in sorted(nrms.items())}
                             if fxmats - decals:
                                 doc['fx'] = sorted(fxmats - decals)
                             if lut_file:

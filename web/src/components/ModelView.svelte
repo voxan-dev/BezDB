@@ -81,6 +81,25 @@
     return texCache.get(key);
   }
 
+  // a normal map whose alpha is a cut-out mask (mostly opaque, a few % fully clear: Equivar mane strands,
+  // leg fringes) becomes an alpha map; other normal maps (alpha = something else) give null
+  const cutCache = new Map();
+  function cutMask(name) {
+    if (!cutCache.has(name)) cutCache.set(name, decodeUrl(name).then((t) => {
+      if (!t) return null;
+      const d = t.data, n = d.length / 4;
+      let clear = 0, solid = 0;
+      for (let k = 3; k < d.length; k += 4) { if (d[k] < 16) clear++; else if (d[k] > 239) solid++; }
+      if (clear < n * 0.003 || solid < n * 0.6 || clear + solid < n * 0.97) return null;
+      const px = new Uint8Array(d.length);
+      for (let k = 0; k < d.length; k += 4) px[k] = px[k + 1] = px[k + 2] = px[k + 3] = d[k + 3];
+      const tx = new THREE.DataTexture(px, t.width, t.height, THREE.RGBAFormat);
+      tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.generateMipmaps = true; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.needsUpdate = true;
+      return tx;
+    }));
+    return cutCache.get(name);
+  }
+
   async function load() {
     const my = ++token;
     state = 'loading';
@@ -103,6 +122,8 @@
     // fx: the display's extra FX meshes (Primal Strider's crystals, glow pieces): see-through
     const fxSet = new Set(meta.fx || []);
     const [maps, lut] = await Promise.all([Promise.all(meta.tex.map((t, i) => (t ? texture(t, decalSet.has(i)) : null))), meta.lut ? lutTexture(meta.lut.t) : null]);
+    const nrm = meta.nrm || {};
+    const cuts = await Promise.all(meta.tex.map((t, i) => (nrm[i] ? cutMask(nrm[i]) : null)));
     if (my !== token) return;
     const lutOn = new Set(lut ? meta.lut.m : []);
     // a material without a colour texture is mostly glass or a shield (Orbitron ball): drawn see-through
@@ -111,8 +132,8 @@
     // FX layers (lightning, glow): light added on top, black stays see-through
     const addSet = new Set(meta.add || []);
     const mats = maps.map((m, i) => addSet.has(i) && m ? new THREE.MeshBasicMaterial({ map: m, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
-      : new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide, ...(lutOn.has(i) ? { onBeforeCompile: withLut(lut) } : {}), ...(decalSet.has(i) ? decalOpts : {}), ...(fxSet.has(i) ? { transparent: true, opacity: 0.78, depthWrite: false } : {}) }
-      : { color: 0xbfe9ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+      : new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide, ...(lutOn.has(i) ? { onBeforeCompile: withLut(lut) } : {}), ...(decalSet.has(i) ? decalOpts : {}), ...(fxSet.has(i) ? { transparent: true, opacity: 0.78, depthWrite: false } : {}), ...(cuts[i] ? { alphaMap: cuts[i], alphaTest: 0.5 } : {}) }
+      : { color: 0xe8f6ff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
     if (!mats.length) mats.push(new THREE.MeshStandardMaterial({ color: 0x8a8580 }));
     const idx2 = [], geo = new THREE.BufferGeometry();
     // double-sided props repeat each triangle with the opposite winding: their normals would cancel
