@@ -102,7 +102,11 @@ def material_layers(data, texs):
             layers.append(c if ok else None)
             norms.append(nm if nm < len(texs) and texs[nm][1] == 1 else None)
         # a fx-7 material with only blank textures is a glass shell (Orbitron ball): drawn as glass
-        blank = layers and all(c is not None and '\\blank' in (texs[c][2] or '').lower() for c in layers)
+        isblank = lambda c: c is not None and '\\blank' in (texs[c][2] or '').lower()  # noqa: E731
+        blank = layers and any(isblank(c) for c in layers)
+        # glass layers: the blank ones (snow globe: glass + a snow layer at the bottom)
+        if fx == 7 and blank and kind != 2:
+            layers = [None if isblank(c) else c for c in layers]
         out.append(('glass' if fx == 7 and blank and kind != 2 else kind == 2 or fx in (4, 7), layers, norms, fx))
     return out
 
@@ -419,7 +423,9 @@ def main():
                         for first, count, msh, _p, mat in subs:
                             hidden, lay, nrm, blend = layers[mat] if mat < len(layers) else (False, [], [], 0)
                             if hidden == 'glass':
-                                lay, nrm = [None], []
+                                nrm = []
+                                if all(c is None for c in lay):
+                                    lay = [None]
                             elif hidden:
                                 continue
                             lay = lay or [None]
@@ -435,7 +441,7 @@ def main():
                             # with the decal's alpha (see-through where it has none), nothing underneath
                             for k, tris in sorted(groups.items()):
                                 if (mat, k) not in vmat:
-                                    ci = lay[k] if lay[k] is not None else next((c for c in lay if c is not None), None)
+                                    ci = lay[k] if lay[k] is not None or hidden == 'glass' else next((c for c in lay if c is not None), None)
                                     vmat[(mat, k)] = len(tex)
                                     vslot[(mat, k)] = texs[ci][0] if ci is not None else None
                                     if k and is_decal(lay[k]):
