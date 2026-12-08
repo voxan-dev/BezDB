@@ -1,4 +1,5 @@
 <script>
+  import { D } from '../lib/base.js';
   import { tx } from '../lib/i18n.js';
   // every mount item of the client (objects/mountitems.json, pipeline/build_objects.py) with its 3D model
   import { app, nm } from '../lib/state.svelte.js';
@@ -9,7 +10,7 @@
   let list = $state(null);
   let q = $state('');
   let sel = $state(null);
-  fetch('objects/mountitems.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).then((d) => {
+  fetch(D + 'objects/mountitems.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).then((d) => {
     // one entry per name: provisionary licences and packages repeat a mount
     const seen = new Set();
     list = d.filter((m) => m.n && !seen.has(m.n) && seen.add(m.n));

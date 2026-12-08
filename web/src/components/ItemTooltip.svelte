@@ -1,4 +1,5 @@
 <script>
+  import { D } from '../lib/base.js';
   // The item tooltip as the game draws it (UI/ToolTips/ToolTips.lua + ToolTipsForms.xml): frame, quality header and
   // rarity bar come from the client art (ui/tooltip/*.webp, built by pipeline/build_tooltip.py), colours from
   // ApolloColors.xml, helper order and colours from the tooltip addon.
@@ -12,7 +13,7 @@
   const QCOL = ['#7d7d7d', '#7d7d7d', '#ffffff', '#a7e065', '#67a8e1', '#7133ff', '#ffad5c', '#e167a8'];
   const q = $derived(Math.min(7, Math.max(1, d.quality || 1)));
   // absolute URLs: a relative url() inside a CSS variable resolves against the stylesheet (assets/), not the page
-  const spr = (k) => `url("${new URL(`ui/tooltip/sprTooltip_${k}.webp`, document.baseURI).href}")`;
+  const spr = (k) => `url("${new URL(`${D}ui/tooltip/sprTooltip_${k}.webp`, document.baseURI).href}")`;
   const lk = (table, v) => { const o = lookups?.[table]?.[v]; return o ? nm(o) : null; };
   const n0 = (v) => num(Math.floor(v));
   const attr = (a) => nm(lookups?.attributes?.[a.a]) || '#' + a.a;

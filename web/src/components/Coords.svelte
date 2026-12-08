@@ -1,4 +1,5 @@
 <script>
+  import { D } from '../lib/base.js';
   import { tx } from '../lib/i18n.js';
   // Spawn points. Game coordinates: x east, z south (world units).
   // With a zone map ([folder, west, north, east, south]) the points sit on the game's map:
@@ -66,7 +67,7 @@
          onwheel={wheel} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
       {#if sq}
         <rect x={sq.x - sq.s} y={sq.z - sq.s} width={sq.s * 3} height={sq.s * 3} fill="#000" />
-        <image href="maps/{map[0]}.webp" x={sq.x} y={sq.z} width={sq.s} height={sq.s} onerror={() => (mapOk = false)} />
+        <image href="{D}maps/{map[0]}.webp" x={sq.x} y={sq.z} width={sq.s} height={sq.s} onerror={() => (mapOk = false)} />
       {:else}
         <defs><pattern id="g" x="0" y="0" width={v.s / 10} height={v.s / 10} patternUnits="userSpaceOnUse"><path d="M{v.s / 10} 0H0V{v.s / 10}" fill="none" stroke="var(--line)" stroke-width={v.s / 300} /></pattern></defs>
         <rect x={v.x} y={v.z} width={v.s} height={v.s} fill="url(#g)" />

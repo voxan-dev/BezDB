@@ -1,10 +1,11 @@
+import { D } from './base.js';
 // Loads the generated JSON files. Lists and detail buckets are cached per session.
 
 const cache = new Map();
 
 function load(path) {
   if (!cache.has(path)) {
-    const p = fetch(`data/${path}`, { cache: "no-cache" }).then((r) => {
+    const p = fetch(`${D}data/${path}`, { cache: "no-cache" }).then((r) => {
       if (!r.ok) throw new Error(`${path}: ${r.status}`);
       return r.json();
     });
@@ -47,5 +48,5 @@ export function searchData() {
 }
 
 export function iconUrl(name) {
-  return name ? `icons/${name}.webp` : null;
+  return name ? `${D}icons/${name}.webp` : null;
 }

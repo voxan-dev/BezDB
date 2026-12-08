@@ -1,4 +1,5 @@
 <script>
+  import { D } from '../lib/base.js';
   import { tx } from '../lib/i18n.js';
   // 3D view of a mount, pet, decor or item model (objects/, built by pipeline/build_objects.py)
   import { onMount } from 'svelte';
@@ -14,9 +15,9 @@
   let token = 0;
 
   let indexP = null;
-  const index = () => (indexP ||= fetch('objects/index.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  const index = () => (indexP ||= fetch(D + 'objects/index.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
   const texCache = new Map();
-  const decodeUrl = (t) => fetch(`objects/tex/${t}.tex`).then((r) => r.arrayBuffer()).then(decodeTex).catch(() => null);
+  const decodeUrl = (t) => fetch(`${D}objects/tex/${t}.tex`).then((r) => r.arrayBuffer()).then(decodeTex).catch(() => null);
   // hoverboards: pieces [x, y, w, h, colour, decal, dye] on a 1024 atlas; the dye map's value band picks one of
   // the colour set's three armor-ramp rows (r), sampled at the pixel's brightness
   // decalsOnly: the board's decal quads get an atlas of just the decal pieces on a clear background
@@ -68,7 +69,7 @@
     if (!texCache.has(key)) {
       // hoverboard pieces ({p, r}) are put together here
       const pieces = typeof name === 'object';
-      texCache.set(key, (pieces ? atlas(name, keepAlpha) : fetch(`objects/tex/${name}.tex`).then((r) => r.arrayBuffer()).then(decodeTex)).then((t) => {
+      texCache.set(key, (pieces ? atlas(name, keepAlpha) : fetch(`${D}objects/tex/${name}.tex`).then((r) => r.arrayBuffer()).then(decodeTex)).then((t) => {
         const px = new Uint8ClampedArray(t.data);
         if (!keepAlpha) for (let i = 3; i < px.length; i += 4) px[i] = 255; // alpha holds material data, not opacity (decals: opacity)
         else if (!pieces) {
@@ -119,8 +120,8 @@
     const key = idx?.[kind]?.[id];
     if (!key) { if (my === token) state = 'none'; return; }
     const [meta, buf] = await Promise.all([
-      fetch(`objects/m/${key}.json`, { cache: "no-cache" }).then((r) => r.json()),
-      fetch(`objects/geo/${key}.bin`, { cache: "no-cache" }).then((r) => r.arrayBuffer()),
+      fetch(`${D}objects/m/${key}.json`, { cache: "no-cache" }).then((r) => r.json()),
+      fetch(`${D}objects/geo/${key}.bin`, { cache: "no-cache" }).then((r) => r.arrayBuffer()),
     ]).catch(() => [null, null]);
     if (!meta || my !== token) { if (my === token) state = 'none'; return; }
     const nv = meta.nv, ni = meta.ni;
@@ -202,7 +203,7 @@
 
 
   // colour variants (Grinder (Blue) …): the display's 16x16x16 colour LUT, applied to the sRGB texture colour
-  const lutTexture = (name) => fetch(`objects/tex/${name}.bin`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => {
+  const lutTexture = (name) => fetch(`${D}objects/tex/${name}.bin`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => {
     if (!b) return null;
     const t = new THREE.Data3DTexture(new Uint8Array(b), 16, 16, 16);
     t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;

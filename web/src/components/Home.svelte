@@ -1,4 +1,5 @@
 <script>
+  import { D } from '../lib/base.js';
   import Search from './Search.svelte';
   import Icon from './Icon.svelte';
   import { meta, list } from '../lib/data.js';
@@ -24,7 +25,7 @@
   // showcase: a random mount turning in 3D, with a link to its page
   let pool = $state([]);
   let pick = $state(null);
-  Promise.all([fetch('objects/index.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null), list('mounts')]).then(([idx, mounts]) => {
+  Promise.all([fetch(D + 'objects/index.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null), list('mounts')]).then(([idx, mounts]) => {
     if (!idx) return;
     pool = mounts.filter((m) => idx.mounts?.[m.id]).map((m) => ({ ...m, t: 'mounts' }));
     next();

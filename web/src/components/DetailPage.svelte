@@ -1,4 +1,5 @@
 <script>
+  import { D } from '../lib/base.js';
   import { detail, meta } from '../lib/data.js';
   import { app, nm, altName, remember } from '../lib/state.svelte.js';
   import { t, L, num, tx } from '../lib/i18n.js';
@@ -19,7 +20,7 @@
   let extra = $state(null);
 
   Promise.all([detail(type, id), meta()]).then(([x, m]) => { d = x; lookups = m.lookups; if (x) remember(type, id, x); });
-  if (T.extra === 'contractRewards') fetch('data/contracts/rewards.json').then((r) => r.json()).then((x) => (extra = x));
+  if (T.extra === 'contractRewards') fetch(D + 'data/contracts/rewards.json').then((r) => r.json()).then((x) => (extra = x));
 
   const BIND = { 1: { de: 'Beim Aufheben gebunden', en: 'Bind on pickup', fr: 'Lié quand ramassé' }, 2: { de: 'Beim Ausrüsten gebunden', en: 'Bind on equip', fr: 'Lié quand équipé' } };
   const lk = (table, v) => { const o = lookups[table]?.[v]; return o ? nm(o) : null; };

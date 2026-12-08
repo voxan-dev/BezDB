@@ -10,6 +10,7 @@
   import MountGallery from './components/MountGallery.svelte';
   import Compare from './components/Compare.svelte';
   import Media from './components/Media.svelte';
+  import Legal from './components/Legal.svelte';
   import { meta } from './lib/data.js';
   import { nm } from './lib/state.svelte.js';
 
@@ -220,6 +221,8 @@
     {#key app.route.query.toString()}<Compare />{/key}
   {:else if type === 'media'}
     <Media />
+  {:else if type === 'impressum' || type === 'datenschutz'}
+    <Legal page={type} />
   {:else if type === 'allmounts'}
     <MountGallery />
   {:else if TYPES[type] && parts[1]}
@@ -234,6 +237,7 @@
 <footer class="foot">
   <p>{t('footer')}</p>
   <p class="muted">{t('dataNote')}</p>
+  <p class="legal-links"><a href="#/impressum">Impressum</a> · <a href="#/datenschutz">{tx('Datenschutz', 'Privacy', 'Confidentialité')}</a></p>
 </footer>
 
 <style>

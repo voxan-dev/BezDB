@@ -1,4 +1,5 @@
 <script>
+  import { D } from '../lib/base.js';
   import { app, nm } from '../lib/state.svelte.js';
   import { decode, encode } from '../lib/charcode.js';
   import { t, L, num, tx } from '../lib/i18n.js';
@@ -7,7 +8,7 @@
 
   const de = $derived(app.lang === 'de');
   let data = $state(null);
-  fetch('data/customizer.json').then((r) => r.json()).then((d) => { data = d; if (!char) reset(); });
+  fetch(D + 'data/customizer.json').then((r) => r.json()).then((d) => { data = d; if (!char) reset(); });
 
   let input = $state(app.route.query.get('code') || '');
   let char = $state(null);       // {version, race, gender, faction, labels, sliders}

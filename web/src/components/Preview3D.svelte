@@ -1,4 +1,5 @@
 <script>
+  import { D } from '../lib/base.js';
   import { tx } from '../lib/i18n.js';
   // Live 3D preview of a character: the race's body model plus the models of the chosen
   // options, all textured with one skin atlas put together from the options' region textures.
@@ -28,7 +29,7 @@
   const SLOT_ORDER = [24, 25, 26, 27, 28, 39];
 
   async function getIndex() {
-    if (!index) index = fetch('models/index.json').then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    if (!index) index = fetch(D + 'models/index.json').then((r) => (r.ok ? r.json() : [])).catch(() => []);
     return index;
   }
   async function getDoc(r, g) {
@@ -36,13 +37,13 @@
     if (key === docKey && doc) return doc;
     const entry = (await getIndex()).find((e) => e.race === r && e.sex === g);
     if (!entry) return null;
-    const d = await (await fetch(`models/${entry.file}.json`)).json();
+    const d = await (await fetch(`${D}models/${entry.file}.json`)).json();
     doc = d; docKey = key;
     return d;
   }
   function getGeo(meta) {
     if (!geoCache.has(meta.file)) {
-      geoCache.set(meta.file, fetch(`models/geo/${meta.file}.bin`).then((r) => r.arrayBuffer()).then((buf) => {
+      geoCache.set(meta.file, fetch(`${D}models/geo/${meta.file}.bin`).then((r) => r.arrayBuffer()).then((buf) => {
         const nv = meta.nv, ni = meta.ni;
         const p16 = new Int16Array(buf, 0, nv * 3);
         let off = nv * 3 * 2; off += off % 4;
@@ -66,7 +67,7 @@
   }
   function getTex(name) {
     if (!texCache.has(name)) {
-      texCache.set(name, fetch(`models/tex/${name}.tex`).then((r) => r.arrayBuffer()).then(decodeTex).catch(() => null));
+      texCache.set(name, fetch(`${D}models/tex/${name}.tex`).then((r) => r.arrayBuffer()).then(decodeTex).catch(() => null));
     }
     return texCache.get(name);
   }
