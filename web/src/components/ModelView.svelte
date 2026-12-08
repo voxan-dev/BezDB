@@ -91,10 +91,11 @@
     const all = new Uint32Array(buf, off + nv * 8, ni);
     const pos = new Float32Array(nv * 3);
     for (let i = 0; i < pos.length; i++) pos[i] = p16[i] * meta.scale;
-    const maps = await Promise.all(meta.tex.map((t) => (t ? texture(t) : null)));
+    const [maps, lut] = await Promise.all([Promise.all(meta.tex.map((t) => (t ? texture(t) : null))), meta.lut ? lutTexture(meta.lut.t) : null]);
     if (my !== token) return;
+    const lutOn = new Set(lut ? meta.lut.m : []);
     // a material without a colour texture is mostly glass or a shield (Orbitron ball): drawn see-through
-    const mats = maps.map((m) => new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide, onBeforeCompile: desat }
+    const mats = maps.map((m, i) => new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide, onBeforeCompile: lutOn.has(i) ? withLut(lut) : desat }
       : { color: 0xbfe9ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
     if (!mats.length) mats.push(new THREE.MeshStandardMaterial({ color: 0x8a8580 }));
     const idx2 = [], geo = new THREE.BufferGeometry();
@@ -148,6 +149,22 @@
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
       '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722))), diffuseColor.rgb, .82);');
   }
+
+  // colour variants (Grinder (Blue) …): the display's 16x16x16 colour LUT, applied to the sRGB texture colour
+  const lutTexture = (name) => fetch(`objects/tex/${name}.bin`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => {
+    if (!b) return null;
+    const t = new THREE.Data3DTexture(new Uint8Array(b), 16, 16, 16);
+    t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+    return t;
+  }).catch(() => null);
+  const withLut = (lut) => (sh) => {
+    sh.uniforms.uLut = { value: lut };
+    sh.fragmentShader = 'uniform highp sampler3D uLut;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 sc = pow(clamp(diffuseColor.rgb, 0., 1.), vec3(1. / 2.2));
+      sc = texture(uLut, sc * (15. / 16.) + .5 / 16.).rgb;
+      diffuseColor.rgb = pow(sc, vec3(2.2));
+      diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.2126, .7152, .0722))), diffuseColor.rgb, .82);`);
+  };
 
   onMount(() => {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });

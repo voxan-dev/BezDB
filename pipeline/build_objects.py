@@ -158,6 +158,10 @@ def main():
                 tex = {d['modelTextureId%02d' % k]: d['assetTexture%02d' % k] for k in range(6)
                        if d.get('modelTextureId%02d' % k) and d.get('assetTexture%02d' % k)}
                 meshes = [d[k] for k in sorted(d) if k.startswith('modelMeshId') and d[k]]
+                if d.get('colorShiftTexturePath'):
+                    # colour variants (Grinder (Blue) …): a 16x16x16 colour LUT over the textures of
+                    # the slots in colorShiftTextureIdMask (bit per slot, 0 = all)
+                    tex['lut'] = (d['colorShiftTexturePath'], d.get('colorShiftTextureIdMask') or 0)
                 return d['assetPath'], tex, meshes
         return None
 
@@ -296,6 +300,22 @@ def main():
             pieces.append([x0, y0, x1 - x0, y1 - y0, th, int(rid in (11, 12)), dh])
         return pieces or None
 
+    def lut_tex(path):
+        """tex/lut-<hash>.bin: the LUT's 16x16x16 texels as RGBA (red fastest); the file stores BGRA."""
+        h = 'lut-' + hashlib.sha1(path.lower().encode()).hexdigest()[:12]
+        dest = os.path.join(out, 'tex', h + '.bin')
+        if not os.path.exists(dest):
+            b = read(path)
+            if not b or b[:3] != b'XFG' or len(b) < 16384:
+                return None
+            d = bytearray(b[-16384:])
+            d[0::4], d[2::4] = d[2::4], d[0::4]
+            for i in range(3, len(d), 4):
+                d[i] = 255
+            with open(dest, 'wb') as fh:
+                fh.write(d)
+        return h
+
     def tex_file(path):
         if path in texdone:
             return texdone[path]
@@ -355,7 +375,11 @@ def main():
 
                         # split every submesh by material layer (per triangle the layer with the
                         # most vertex weight); effect materials are left out
-                        tex, vmat, nidx, osubs = [], {}, array('I'), []
+                        tex, vmat, vslot, nidx, osubs = [], {}, {}, array('I'), []
+
+                        def lut_on(mat, k):
+                            sl, mask = vslot.get((mat, k)), over['lut'][1]
+                            return sl is not None and sl != 0xffff and (not mask or mask >> sl & 1)
                         for first, count, _m, _p, mat in subs:
                             hidden, lay = layers[mat] if mat < len(layers) else (False, [])
                             if hidden:
@@ -373,12 +397,17 @@ def main():
                                 if (mat, k) not in vmat:
                                     ci = lay[k] if lay[k] is not None else next((c for c in lay if c is not None), None)
                                     vmat[(mat, k)] = len(tex)
+                                    vslot[(mat, k)] = texs[ci][0] if ci is not None else None
                                     tex.append(resolve(ci))
                                 osubs.append([len(nidx), len(tris), vmat[(mat, k)]])
                                 nidx.extend(tris)
+                        lut = over.get('lut')
+                        lut_file = lut_tex(lut[0]) if lut else None
                         if osubs:
                             write_geo(os.path.join(out, 'geo', key + '.bin'), pos, uv, nidx)
                             doc = {'nv': meta['nv'], 'ni': len(nidx), 'scale': meta['scale'], 'subs': osubs, 'tex': tex}
+                            if lut_file:
+                                doc['lut'] = {'t': lut_file, 'm': sorted({vmat[mk] for mk in vmat if lut_on(mk[0], mk[1])})}
                             with open(os.path.join(out, 'm', key + '.json'), 'w') as fh:
                                 json.dump(doc, fh, separators=(',', ':'))
                             done[key] = True
