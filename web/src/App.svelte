@@ -58,7 +58,7 @@
 
   $effect(() => {
     const ty = TYPES[type];
-    document.title = (ty ? L(ty) + ' · ' : TOOLS[type] ? L(TOOLS[type]) + ' · ' : '') + 'Datacube';
+    document.title = (ty ? L(ty) + ' · ' : TOOLS[type] ? L(TOOLS[type]) + ' · ' : '') + 'Datacube – ' + tx('WildStar-Datenbank', 'WildStar database', 'Base de données WildStar');
   });
 </script>
 
@@ -68,7 +68,7 @@
   <div class="bar">
     <a class="logo" href="#/" aria-label="Datacube">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9.5v13L16 30 3 22.5v-13z" /><path class="in" d="M16 8 23 12v8l-7 4-7-4v-8z" /></svg>
-      <span>Data<b>cube</b></span>
+      <span class="lt"><span>Data<b>cube</b></span><small>{tx('WildStar-Datenbank', 'WildStar database', 'Base de données WildStar')}</small></span>
     </a>
     <nav class="nav">
       {#each GROUPS as g}
@@ -157,6 +157,8 @@
   .logo:hover { text-decoration: none; }
   .logo svg { width: 24px; height: 24px; } .logo path { fill: var(--brand); } .logo .in { fill: #0c0b0a; }
   .logo b { font-weight: inherit; }
+  .lt { display: grid; line-height: 1; }
+  .lt small { font-family: system-ui, sans-serif; font-size: .68rem; font-weight: 400; color: var(--muted); margin-top: .2rem; white-space: nowrap; }
   .nav { display: flex; gap: .2rem; }
   .nav-item { position: relative; }
   .nav button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--text-2); font: inherit; font-family: var(--head); font-size: 1.08rem; font-weight: 600; padding: .85rem .7rem calc(.85rem - 2px); cursor: pointer; }

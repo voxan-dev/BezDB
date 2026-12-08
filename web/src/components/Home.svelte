@@ -23,7 +23,7 @@
 
 <div class="page home">
   <section class="find">
-    <h1>Datacube</h1>
+    <h1>Datacube <span class="what">{tx('Die Datenbank zu WildStar', 'The database for WildStar', 'La base de données de WildStar')}</span></h1>
     <Search big />
     <p class="hint">
       {#if total}{num(total)} {tx('Einträge aus dem Spielclient und gesammelten Spielerdaten.', 'entries from the game client and player-collected data.', 'entrées issues du client du jeu et de données collectées par les joueurs.')}{/if}
@@ -78,6 +78,7 @@
   .home { padding-top: 2.2rem; }
   .find { max-width: 760px; margin-bottom: 2.6rem; }
   h1 { font-size: 2.6rem; margin: 0 0 .7rem; line-height: 1; color: var(--brand); }
+  .what { display: block; font-size: 1.1rem; color: var(--text-2); margin-top: .35rem; }
   .hint { color: var(--muted); font-size: .85rem; margin: .6rem 0 0; }
   .cols { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 2.4rem; align-items: start; }
   .sec-h:not(:first-child) { margin-top: 1.8rem; }
