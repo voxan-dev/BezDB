@@ -399,10 +399,8 @@ def main():
                                     groups.setdefault(max(range(len(lay)), key=sc.__getitem__), []).extend(tri)
                             else:
                                 groups[0] = idx[first:first + count]
-                            # decal layers (path with "decal": real alpha) lie over the base layer
-                            # instead of replacing it: their triangles also go to layer 0
-                            for k in [k for k in groups if k and is_decal(lay[k])]:
-                                groups.setdefault(0, []).extend(groups[k])
+                            # decal layers (path with "decal") are their own quads lying on the body: drawn
+                            # with the decal's alpha (see-through where it has none), nothing underneath
                             for k, tris in sorted(groups.items()):
                                 if (mat, k) not in vmat:
                                     ci = lay[k] if lay[k] is not None else next((c for c in lay if c is not None), None)
