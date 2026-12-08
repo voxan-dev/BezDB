@@ -187,9 +187,12 @@
   .fly { position: relative; display: grid; }
   .fly > a { display: flex; justify-content: space-between; gap: 1rem; }
   .arr { opacity: .55; font-size: .8em; }
-  .subm { display: none; position: absolute; left: calc(100% + 2px); top: -.4rem; min-width: 230px;
+  /* submenus stay open a moment after the pointer leaves (diagonal moves cut corners), the one under the pointer wins */
+  .subm { display: grid; align-content: start; visibility: hidden; opacity: 0; transition: visibility 0s .4s, opacity .12s .3s;
+    position: absolute; left: 100%; top: -.4rem; min-width: 230px; margin-left: 1px;
     background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r); padding: .4rem; box-shadow: var(--shadow); z-index: 70; }
-  .fly:hover > .subm, .fly:focus-within > .subm { display: grid; align-content: start; }
+  .subm::before { content: ''; position: absolute; left: -12px; top: 0; bottom: 0; width: 12px; }  /* bridge over the gap */
+  .fly:hover > .subm, .fly:focus-within > .subm { visibility: visible; opacity: 1; transition: visibility 0s .15s, opacity .1s .15s; z-index: 80; }
   .fly:hover > a { background: var(--surface-3); color: var(--text); }
   .sh { font-family: var(--head); font-weight: 600; font-size: .95rem; color: var(--muted); padding: .35rem .7rem .3rem; }
   .menu .subm a { padding: .45rem .7rem; border-radius: 3px; color: var(--text-2); white-space: nowrap; }
