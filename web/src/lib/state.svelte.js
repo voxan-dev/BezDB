@@ -2,17 +2,29 @@
 
 const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('bezdb.lang') : null;
 
+// No choice saved yet: follow the browser's language list (first of de/en/fr), otherwise English.
+function browserLang() {
+  const list = (typeof navigator !== 'undefined' && (navigator.languages?.length ? navigator.languages : [navigator.language])) || [];
+  for (const l of list) {
+    const k = String(l || '').slice(0, 2).toLowerCase();
+    if (k === 'de' || k === 'en' || k === 'fr') return k;
+  }
+  return 'en';
+}
+
 function loadSaved() {
   try { return JSON.parse(localStorage.getItem('bezdb.saved') || '[]'); } catch { return []; }
 }
 
 export const app = $state({
-  lang: ['en', 'fr'].includes(saved) ? saved : 'de',
+  lang: ['de', 'en', 'fr'].includes(saved) ? saved : browserLang(),
   route: parse(location.hash),
   saved: loadSaved(),
   // language shown small under names: 'auto' (English, or German on the English page), 'de', 'en', 'fr' or 'off'
   sub: (typeof localStorage !== 'undefined' && localStorage.getItem('bezdb.sub')) || 'auto',   // remembered items for the comparison: [{ id, n, nd, nf, i, q }]
 });
+
+if (typeof document !== 'undefined') document.documentElement.lang = app.lang;
 
 export function setSub(v) {
   app.sub = v;
