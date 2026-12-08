@@ -1,4 +1,5 @@
 <script>
+  import { tx } from '../lib/i18n.js';
   // every mount item of the client (objects/mountitems.json, pipeline/build_objects.py) with its 3D model
   import { app, nm } from '../lib/state.svelte.js';
   import Icon from './Icon.svelte';
@@ -20,13 +21,13 @@
 </script>
 
 <div class="page">
-  <nav class="crumbs"><a href="#/">Datacube</a><span>/</span><a href="#/mounts">{de ? 'Reittiere' : 'Mounts'}</a></nav>
-  <h1>{de ? 'Alle Reittiere (3D)' : 'All mounts (3D)'}</h1>
-  <p class="muted">{de ? 'Alle Reittier-Gegenstände aus dem Spielclient, auch die nach Jabbithole erschienenen.' : 'Every mount item in the game client, including those released after Jabbithole.'}
+  <nav class="crumbs"><a href="#/">Datacube</a><span>/</span><a href="#/mounts">{tx('Reittiere', 'Mounts', 'Montures')}</a></nav>
+  <h1>{tx('Alle Reittiere (3D)', 'All mounts (3D)', 'Toutes les montures (3D)')}</h1>
+  <p class="muted">{tx('Alle Reittier-Gegenstände aus dem Spielclient, auch die nach Jabbithole erschienenen.', 'Every mount item in the game client, including those released after Jabbithole.', 'Tous les objets de monture du client, y compris ceux sortis après Jabbithole.')}
     {list ? list.length : ''}</p>
   <div class="wrap">
     <aside class="card">
-      <input type="search" placeholder={de ? 'Suchen …' : 'Search …'} bind:value={q} />
+      <input type="search" placeholder={tx('Suchen …', 'Search …', 'Rechercher …')} bind:value={q} />
       <ul>
         {#each shown as m (m.id)}
           <li><button class:on={m.id === sel} onclick={() => (sel = m.id)}><Icon name={m.i} size={28} q={m.q} /><span>{nm(m)}</span></button></li>

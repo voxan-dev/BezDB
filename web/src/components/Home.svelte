@@ -1,7 +1,7 @@
 <script>
   import Search from './Search.svelte';
   import { meta } from '../lib/data.js';
-  import { t, L, num } from '../lib/i18n.js';
+  import { t, L, num, tx } from '../lib/i18n.js';
   import { TYPES, GROUPS, TOOLS } from '../lib/types.js';
   import { app } from '../lib/state.svelte.js';
 
@@ -28,7 +28,7 @@
   <h1>Data<span>cube</span></h1>
   <p class="tag">{t('tagline')}</p>
   <Search big />
-  <p class="hint">{app.lang === 'de' ? 'z. B. „Augmentors“, „Klinge“, „Datenwürfel“' : 'e.g. “Augmentors”, “Blade”, “Datacube”'}</p>
+  <p class="hint">{tx('z. B. „Augmentors“, „Klinge“, „Datenwürfel“', 'e.g. “Augmentors”, “Blade”, “Datacube”', 'p. ex. « Augmentors », « Lame », « Datacube »')}</p>
 </section>
 
 <section class="groups">

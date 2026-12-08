@@ -21,10 +21,12 @@ def main():
     ap.add_argument('--client-json', required=True)
     ap.add_argument('--en', required=True)
     ap.add_argument('--de', required=True)
+    ap.add_argument('--fr', help='fr-FR.bin (optional)')
     ap.add_argument('--out', required=True)
     a = ap.parse_args()
     en, de = wslang.read(a.en), wslang.read(a.de)
-    name = lambda tid: {'n': tidy(en.get(tid)), 'nd': tidy(de.get(tid))} if tid else None
+    fr = wslang.read(a.fr) if a.fr and os.path.exists(a.fr) else {}
+    name = lambda tid: {'n': tidy(en.get(tid)), 'nd': tidy(de.get(tid)), 'nf': tidy(fr.get(tid))} if tid else None  # noqa: E731
 
     labels = {r['ID']: dict(name(r['localizedTextId']), faction=r['faction2Id'], order=r['displayIndex'])
               for r in rows(a.client_json, 'CharacterCustomizationLabel')}
@@ -65,7 +67,7 @@ def main():
         sliders[f"{r['raceId']}-{r['genderEnum']}"].append({'bone': r['modelBoneId'], 'pid': r['customizationParameterId'], 'param': params.get(r['customizationParameterId']), 'order': r['dataOrder']})
 
     out = {'races': races, 'labels': labels, 'options': options, 'sliders': sliders,
-           'factions': {166: {'n': 'Dominion', 'nd': 'Dominion'}, 167: {'n': 'Exile', 'nd': 'Verbannte'}}}
+           'factions': {166: {'n': 'Dominion', 'nd': 'Dominion', 'nf': 'Dominion'}, 167: {'n': 'Exile', 'nd': 'Verbannte', 'nf': 'Exilés'}}}
     with open(a.out, 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
     print('customizer:', len(races), 'races', len(labels), 'labels', sum(len(v) for v in options.values()), 'option sets')

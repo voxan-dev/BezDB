@@ -1,7 +1,7 @@
 <script>
   import { list, meta } from '../lib/data.js';
-  import { app, nm } from '../lib/state.svelte.js';
-  import { t, L, num } from '../lib/i18n.js';
+  import { app, nm, altName } from '../lib/state.svelte.js';
+  import { t, L, num, tx } from '../lib/i18n.js';
   import { TYPES, QUALITY, FACTION, SOURCES, CREATURE_FLAGS } from '../lib/types.js';
   import Icon from './Icon.svelte';
   import Money from './Money.svelte';
@@ -47,7 +47,7 @@
   const tests = $derived.by(() => {
     const out = [];
     const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (words.length) out.push(['__text', (r) => { const s = ((r.n || '') + ' ' + (r.nd || '')).toLowerCase(); return words.every((w) => s.includes(w)); }]);
+    if (words.length) out.push(['__text', (r) => { const s = ((r.n || '') + ' ' + (r.nd || '') + ' ' + (r.nf || '')).toLowerCase(); return words.every((w) => s.includes(w)); }]);
     if (quality.size) out.push(['__quality', (r) => quality.has(r.q)]);
     for (const c of T.cols) {
       const want = sel[c.k];
@@ -167,7 +167,7 @@
       </div>
     {/if}
     <div class="actions">
-      {#if type === 'items'}<button class="ghost" onclick={endgame}>{app.lang === 'de' ? 'Endgame-Beute' : 'Endgame loot'}</button>{/if}
+      {#if type === 'items'}<button class="ghost" onclick={endgame}>{tx('Endgame-Beute', 'Endgame loot', 'Butin de fin de jeu')}</button>{/if}
       <button class="ghost" onclick={reset}>{t('reset')}</button>
     </div>
   </div>
@@ -195,7 +195,7 @@
           <tr>
             {#each visibleCols as c}
               <th class:num={c.kind === 'num' || c.kind === 'money'} class:sorted={sort[0] === c.k}>
-                <button onclick={() => setSort(c.k)}>{c.kind === 'name' ? (app.lang === 'de' ? 'Name' : 'Name') : L(c.short || c)}{#if sort[0] === c.k}<span class="arr">{sort[1] > 0 ? '▲' : '▼'}</span>{/if}</button>
+                <button onclick={() => setSort(c.k)}>{c.kind === 'name' ? (tx('Name', 'Name', 'Nom')) : L(c.short || c)}{#if sort[0] === c.k}<span class="arr">{sort[1] > 0 ? '▲' : '▼'}</span>{/if}</button>
               </th>
             {/each}
           </tr>
@@ -208,7 +208,7 @@
                   <td class="name">
                     <a href="#/{type}/{r.id}" class={r.q ? 'q' + r.q : ''}>
                       {#if T.icon}<Icon name={r.i} size={30} q={r.q} />{/if}
-                      <span>{nm(r)}{#if app.lang === 'de' && r.nd && r.nd !== r.n}<small>{r.n}</small>{/if}</span>
+                      <span>{nm(r)}{#if altName(r)}<small>{altName(r)}</small>{/if}</span>
                     </a>
                   </td>
                 {:else if c.kind === 'src' || c.kind === 'flags'}

@@ -1,6 +1,6 @@
 <script>
   import { searchData } from '../lib/data.js';
-  import { app, nm, go } from '../lib/state.svelte.js';
+  import { app, nm, go, altName } from '../lib/state.svelte.js';
   import { t, L } from '../lib/i18n.js';
   import { TYPES } from '../lib/types.js';
   import Icon from './Icon.svelte';
@@ -72,7 +72,7 @@
           <button class="hit" class:sel={i === sel} onmousedown={() => pick(r)} onmouseenter={() => (sel = i)} role="option" aria-selected={i === sel}>
             {#if r.i || TYPES[r.t]?.icon}<Icon name={r.i} size={28} q={r.q} />{:else}<span class="dot"></span>{/if}
             <span class="name {r.q ? 'q' + r.q : ''}">{nm(r)}</span>
-            {#if app.lang === 'de' && r.nd && r.nd !== r.n}<span class="alt">{r.n}</span>{/if}
+            {#if altName(r)}<span class="alt">{altName(r)}</span>{/if}
             <span class="type">{L(TYPES[r.t]?.one)}</span>
           </button>
         {/each}

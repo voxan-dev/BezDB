@@ -1,7 +1,7 @@
 <script>
   import { detail, meta } from '../lib/data.js';
-  import { app, nm } from '../lib/state.svelte.js';
-  import { t, L, num } from '../lib/i18n.js';
+  import { app, nm, altName } from '../lib/state.svelte.js';
+  import { t, L, num, tx } from '../lib/i18n.js';
   import { TYPES, QUALITY, FACTION, RANK, ELITE, SCHOOL, CLASS_ID } from '../lib/types.js';
   import Icon from './Icon.svelte';
   import Ref from './Ref.svelte';
@@ -19,96 +19,96 @@
   Promise.all([detail(type, id), meta()]).then(([x, m]) => { d = x; lookups = m.lookups; });
   if (T.extra === 'contractRewards') fetch('data/contracts/rewards.json').then((r) => r.json()).then((x) => (extra = x));
 
-  const BIND = { 1: { de: 'Beim Aufheben gebunden', en: 'Bind on pickup' }, 2: { de: 'Beim Ausrüsten gebunden', en: 'Bind on equip' } };
+  const BIND = { 1: { de: 'Beim Aufheben gebunden', en: 'Bind on pickup', fr: 'Lié quand ramassé' }, 2: { de: 'Beim Ausrüsten gebunden', en: 'Bind on equip', fr: 'Lié quand équipé' } };
   const lk = (table, v) => { const o = lookups[table]?.[v]; return o ? nm(o) : null; };
 
   // Curated facts per type: [label, value-or-fn]
   const FACTS = {
     items: (x) => [
-      [{ de: 'Qualität', en: 'Quality' }, x.quality && { cls: 'q' + x.quality, text: L(QUALITY[x.quality]) }],
-      [{ de: 'Familie', en: 'Family' }, lk('item_families', x.item_family_id)],
-      [{ de: 'Kategorie', en: 'Category' }, lk('item_categories', x.item_category_id)],
-      [{ de: 'Typ', en: 'Type' }, lk('item_types', x.item_type_id)],
-      [{ de: 'Platz', en: 'Slot' }, lk('item_slots', x.item_slot_id)],
-      [{ de: 'Benötigte Stufe', en: 'Required level' }, x.required_level],
-      [{ de: 'Gegenstandsstufe', en: 'Item level' }, x.effective_level],
-      [{ de: 'Macht', en: 'Power' }, x.power],
-      [{ de: 'Rüstung', en: 'Armor' }, x.cached_armor_value],
-      [{ de: 'Waffenschaden', en: 'Weapon damage' }, x.weapon_damage_min && `${num(x.weapon_damage_min)} – ${num(x.weapon_damage_max)}`],
-      [{ de: 'Angriffskraft', en: 'Assault power' }, x.weapon_power],
-      [{ de: 'Bindung', en: 'Binding' }, L(BIND[x.binds_on])],
-      [{ de: 'Stapel', en: 'Stack' }, x.stacks > 1 ? x.stacks : null],
-      [{ de: 'Haltbarkeit', en: 'Durability' }, x.durability],
-      [{ de: 'Verkaufswert', en: 'Sell price' }, x.sold_for_amount && { money: x.sold_for_amount, cu: x.sold_for_currency }],
-      [{ de: 'Einzigartig', en: 'Unique' }, x.is_unique ? '✓' : null],
-      [{ de: 'Dekor', en: 'Decor' }, x.decor && { ref: x.decor }],
-      [{ de: 'Klassen', en: 'Classes' }, x.classes && x.classes.map(nm).join(', ')],
+      [{ de: 'Qualität', en: 'Quality', fr: 'Qualité' }, x.quality && { cls: 'q' + x.quality, text: L(QUALITY[x.quality]) }],
+      [{ de: 'Familie', en: 'Family', fr: 'Famille' }, lk('item_families', x.item_family_id)],
+      [{ de: 'Kategorie', en: 'Category', fr: 'Catégorie' }, lk('item_categories', x.item_category_id)],
+      [{ de: 'Typ', en: 'Type', fr: 'Type' }, lk('item_types', x.item_type_id)],
+      [{ de: 'Platz', en: 'Slot', fr: 'Emplacement' }, lk('item_slots', x.item_slot_id)],
+      [{ de: 'Benötigte Stufe', en: 'Required level', fr: 'Niveau requis' }, x.required_level],
+      [{ de: 'Gegenstandsstufe', en: 'Item level', fr: 'Niveau d’objet' }, x.effective_level],
+      [{ de: 'Macht', en: 'Power', fr: 'Puissance' }, x.power],
+      [{ de: 'Rüstung', en: 'Armor', fr: 'Armure' }, x.cached_armor_value],
+      [{ de: 'Waffenschaden', en: 'Weapon damage', fr: 'Dégâts de l’arme' }, x.weapon_damage_min && `${num(x.weapon_damage_min)} – ${num(x.weapon_damage_max)}`],
+      [{ de: 'Angriffskraft', en: 'Assault power', fr: 'Puissance d’attaque' }, x.weapon_power],
+      [{ de: 'Bindung', en: 'Binding', fr: 'Lien' }, L(BIND[x.binds_on])],
+      [{ de: 'Stapel', en: 'Stack', fr: 'Pile' }, x.stacks > 1 ? x.stacks : null],
+      [{ de: 'Haltbarkeit', en: 'Durability', fr: 'Durabilité' }, x.durability],
+      [{ de: 'Verkaufswert', en: 'Sell price', fr: 'Prix de vente' }, x.sold_for_amount && { money: x.sold_for_amount, cu: x.sold_for_currency }],
+      [{ de: 'Einzigartig', en: 'Unique', fr: 'Unique' }, x.is_unique ? '✓' : null],
+      [{ de: 'Dekor', en: 'Decor', fr: 'Décoration' }, x.decor && { ref: x.decor }],
+      [{ de: 'Klassen', en: 'Classes', fr: 'Classes' }, x.classes && x.classes.map(nm).join(', ')],
       [t('gameId'), x.id],
     ],
     creatures: (x) => [
-      [{ de: 'Gebiet', en: 'Zone' }, x.zone && { ref: x.zone }],
-      [{ de: 'Stufe', en: 'Level' }, x.level_min && (x.level_min === x.level_max ? x.level_max : `${x.level_min} – ${x.level_max}`)],
-      [{ de: 'Rang', en: 'Rank' }, L(RANK[x.rank])],
-      [{ de: 'Gruppe', en: 'Group size' }, L(ELITE[x.eliteness])],
-      [{ de: 'Lebenspunkte', en: 'Health' }, x.health_max && (x.health_min && x.health_min !== x.health_max ? `${num(x.health_min)} – ${num(x.health_max)}` : num(x.health_max))],
-      [{ de: 'Schild', en: 'Shield' }, x.shield && num(x.shield)],
-      [{ de: 'Unterbrechungsrüstung', en: 'Interrupt armor' }, x.interrupt_armor_max],
-      [{ de: 'Zugehörigkeit', en: 'Affiliation' }, x.affiliation],
-      [{ de: 'Art', en: 'Kind' }, x.creature_or_object === 'object' ? (app.lang === 'de' ? 'Objekt' : 'Object') : null],
-      [{ de: 'Händler', en: 'Vendor' }, x.is_vendor ? '✓' : null],
-      [{ de: 'Selten', en: 'Rare' }, x.is_rare ? '✓' : null],
+      [{ de: 'Gebiet', en: 'Zone', fr: 'Zone' }, x.zone && { ref: x.zone }],
+      [{ de: 'Stufe', en: 'Level', fr: 'Niveau' }, x.level_min && (x.level_min === x.level_max ? x.level_max : `${x.level_min} – ${x.level_max}`)],
+      [{ de: 'Rang', en: 'Rank', fr: 'Rang' }, L(RANK[x.rank])],
+      [{ de: 'Gruppe', en: 'Group size', fr: 'Taille du groupe' }, L(ELITE[x.eliteness])],
+      [{ de: 'Lebenspunkte', en: 'Health', fr: 'Santé' }, x.health_max && (x.health_min && x.health_min !== x.health_max ? `${num(x.health_min)} – ${num(x.health_max)}` : num(x.health_max))],
+      [{ de: 'Schild', en: 'Shield', fr: 'Bouclier' }, x.shield && num(x.shield)],
+      [{ de: 'Unterbrechungsrüstung', en: 'Interrupt armor', fr: 'Armure d’interruption' }, x.interrupt_armor_max],
+      [{ de: 'Zugehörigkeit', en: 'Affiliation', fr: 'Affiliation' }, x.affiliation],
+      [{ de: 'Art', en: 'Kind', fr: 'Genre' }, x.creature_or_object === 'object' ? (tx('Objekt', 'Object', 'Objet')) : null],
+      [{ de: 'Händler', en: 'Vendor', fr: 'Marchand' }, x.is_vendor ? '✓' : null],
+      [{ de: 'Selten', en: 'Rare', fr: 'Rare' }, x.is_rare ? '✓' : null],
     ],
     quests: (x) => [
-      [{ de: 'Stufe', en: 'Level' }, x.level],
-      [{ de: 'Ab Stufe', en: 'Minimum level' }, x.min_level],
-      [{ de: 'Kategorie', en: 'Category' }, x.category && nm(x.category)],
-      [{ de: 'Episode', en: 'Episode' }, x.episode && nm(x.episode)],
-      [{ de: 'Fraktion', en: 'Faction' }, fac(x)],
-      [{ de: 'EP', en: 'XP' }, x.reward_xp && num(x.reward_xp)],
-      [{ de: 'Belohnung', en: 'Reward' }, x.reward_cash && { money: x.reward_cash }],
-      [{ de: 'Teilbar', en: 'Shareable' }, x.shareable ? '✓' : null],
+      [{ de: 'Stufe', en: 'Level', fr: 'Niveau' }, x.level],
+      [{ de: 'Ab Stufe', en: 'Minimum level', fr: 'Niveau minimum' }, x.min_level],
+      [{ de: 'Kategorie', en: 'Category', fr: 'Catégorie' }, x.category && nm(x.category)],
+      [{ de: 'Episode', en: 'Episode', fr: 'Épisode' }, x.episode && nm(x.episode)],
+      [{ de: 'Fraktion', en: 'Faction', fr: 'Faction' }, fac(x)],
+      [{ de: 'EP', en: 'XP', fr: 'XP' }, x.reward_xp && num(x.reward_xp)],
+      [{ de: 'Belohnung', en: 'Reward', fr: 'Récompense' }, x.reward_cash && { money: x.reward_cash }],
+      [{ de: 'Teilbar', en: 'Shareable', fr: 'Partageable' }, x.shareable ? '✓' : null],
       [t('gameId'), x.game_id],
     ],
     spells: (x) => [
-      [{ de: 'Klasse', en: 'Class' }, L(CLASS_ID[x.classid])],
-      [{ de: 'Rang', en: 'Tier' }, x.tier],
-      [{ de: 'Wirken', en: 'Cast' }, x.castinfo],
-      [{ de: 'Reichweite', en: 'Range' }, x.rangemax && `${x.rangemin ?? 0} – ${x.rangemax} m`],
-      [{ de: 'Abklingzeit', en: 'Cooldown' }, x.cooldown],
-      [{ de: 'Kosten', en: 'Cost' }, x.castcost],
-      [{ de: 'Ziel', en: 'Target' }, x.target],
-      [{ de: 'Bewegung', en: 'Mobility' }, x.mobility],
-      [{ de: 'Schule', en: 'School' }, L(SCHOOL[x.school])],
+      [{ de: 'Klasse', en: 'Class', fr: 'Classe' }, L(CLASS_ID[x.classid])],
+      [{ de: 'Rang', en: 'Tier', fr: 'Palier' }, x.tier],
+      [{ de: 'Wirken', en: 'Cast', fr: 'Incantation' }, x.castinfo],
+      [{ de: 'Reichweite', en: 'Range', fr: 'Portée' }, x.rangemax && `${x.rangemin ?? 0} – ${x.rangemax} m`],
+      [{ de: 'Abklingzeit', en: 'Cooldown', fr: 'Recharge' }, x.cooldown],
+      [{ de: 'Kosten', en: 'Cost', fr: 'Coût' }, x.castcost],
+      [{ de: 'Ziel', en: 'Target', fr: 'Cible' }, x.target],
+      [{ de: 'Bewegung', en: 'Mobility', fr: 'Mobilité' }, x.mobility],
+      [{ de: 'Schule', en: 'School', fr: 'École' }, L(SCHOOL[x.school])],
       [t('gameId'), x.game_id],
     ],
     schematics: (x) => [
-      [{ de: 'Beruf', en: 'Tradeskill' }, x.skill && nm(x.skill)],
-      [{ de: 'Stufe', en: 'Tier' }, x.tier],
-      [{ de: 'Ergebnis', en: 'Creates' }, x.item && { ref: x.item }],
-      [{ de: 'Anzahl', en: 'Count' }, x.create_count],
-      [{ de: 'Basisbauplan', en: 'Base schematic' }, x.parent && { ref: x.parent }],
-      [{ de: 'EP Herstellen', en: 'Craft XP' }, x.xp_craft],
+      [{ de: 'Beruf', en: 'Tradeskill', fr: 'Métier' }, x.skill && nm(x.skill)],
+      [{ de: 'Stufe', en: 'Tier', fr: 'Palier' }, x.tier],
+      [{ de: 'Ergebnis', en: 'Creates', fr: 'Crée' }, x.item && { ref: x.item }],
+      [{ de: 'Anzahl', en: 'Count', fr: 'Nombre' }, x.create_count],
+      [{ de: 'Basisbauplan', en: 'Base schematic', fr: 'Schéma de base' }, x.parent && { ref: x.parent }],
+      [{ de: 'EP Herstellen', en: 'Craft XP', fr: 'XP d’artisanat' }, x.xp_craft],
     ],
     decor: (x) => [
-      [{ de: 'Art', en: 'Type' }, x.dtype && nm(x.dtype)],
-      [{ de: 'Preis', en: 'Price' }, x.cost && { money: x.cost, cu: x.currency_id }],
-      [{ de: 'Gegenstand', en: 'Item' }, x.item && { ref: x.item }],
+      [{ de: 'Art', en: 'Type', fr: 'Type' }, x.dtype && nm(x.dtype)],
+      [{ de: 'Preis', en: 'Price', fr: 'Prix' }, x.cost && { money: x.cost, cu: x.currency_id }],
+      [{ de: 'Gegenstand', en: 'Item', fr: 'Objet' }, x.item && { ref: x.item }],
     ],
-    skies: (x) => [[{ de: 'Preis', en: 'Price' }, x.cost && { money: x.cost, cu: x.currency_id }]],
+    skies: (x) => [[{ de: 'Preis', en: 'Price', fr: 'Prix' }, x.cost && { money: x.cost, cu: x.currency_id }]],
   };
   const fac = (x) => (x.is_exile && x.is_dominion ? L(FACTION.B) : x.is_exile ? L(FACTION.E) : x.is_dominion ? L(FACTION.D) : null);
   const genericFacts = (x) => [
-    [{ de: 'Gebiet', en: 'Zone' }, x.zone && (x.zone.t ? { ref: x.zone } : x.zone)],
-    [{ de: 'Pfad', en: 'Path' }, x.path && nm(x.path)],
-    [{ de: 'Gruppe', en: 'Group' }, x.group ? nm(x.group) : typeof x.group === 'string' ? x.group : null],
-    [{ de: 'Quest', en: 'Quest' }, x.quest && { ref: x.quest }],
-    [{ de: 'Zauber', en: 'Spell' }, x.spell && { ref: x.spell }],
-    [{ de: 'Punkte', en: 'Points' }, x.points ?? x.xp],
-    [{ de: 'Ziele', en: 'Goals' }, x.goals],
-    [{ de: 'Fraktion', en: 'Faction' }, fac(x)],
-    [{ de: 'Übergeordnet', en: 'Parent' }, x.parent && (x.parent.t ? { ref: x.parent } : x.parent)],
-    [{ de: 'Benötigt', en: 'Required' }, x.num_required > 1 ? x.num_required : null],
-    [{ de: 'Band', en: 'Volume' }, x.volume_name],
+    [{ de: 'Gebiet', en: 'Zone', fr: 'Zone' }, x.zone && (x.zone.t ? { ref: x.zone } : x.zone)],
+    [{ de: 'Pfad', en: 'Path', fr: 'Voie' }, x.path && nm(x.path)],
+    [{ de: 'Gruppe', en: 'Group', fr: 'Groupe' }, x.group ? nm(x.group) : typeof x.group === 'string' ? x.group : null],
+    [{ de: 'Quest', en: 'Quest', fr: 'Quête' }, x.quest && { ref: x.quest }],
+    [{ de: 'Zauber', en: 'Spell', fr: 'Sort' }, x.spell && { ref: x.spell }],
+    [{ de: 'Punkte', en: 'Points', fr: 'Points' }, x.points ?? x.xp],
+    [{ de: 'Ziele', en: 'Goals', fr: 'Objectifs' }, x.goals],
+    [{ de: 'Fraktion', en: 'Faction', fr: 'Faction' }, fac(x)],
+    [{ de: 'Übergeordnet', en: 'Parent', fr: 'Parent' }, x.parent && (x.parent.t ? { ref: x.parent } : x.parent)],
+    [{ de: 'Benötigt', en: 'Required', fr: 'Requis' }, x.num_required > 1 ? x.num_required : null],
+    [{ de: 'Band', en: 'Volume', fr: 'Volume' }, x.volume_name],
     [t('gameId'), x.game_id],
   ];
 
@@ -116,46 +116,47 @@
 
   // Texts: [english key, german key, label]
   const TEXTS = [['flavor', 'fd', null], ['description', 'dd', null], ['summary', 'sd', null], ['summary_text', 'sd', null],
-    ['done_text', null, { de: 'Abschluss', en: 'Completion' }], ['unlock_text', null, { de: 'Freischaltung', en: 'Unlock' }],
-    ['format', 'fmd', { de: 'Anzeige', en: 'Shown as' }], ['description_done', null, { de: 'Erledigt', en: 'Done' }]];
+    ['done_text', null, { de: 'Abschluss', en: 'Completion', fr: 'Accomplissement' }], ['unlock_text', null, { de: 'Freischaltung', en: 'Unlock', fr: 'Déblocage' }],
+    ['format', 'fmd', { de: 'Anzeige', en: 'Shown as', fr: 'Affiché comme' }], ['description_done', null, { de: 'Erledigt', en: 'Done', fr: 'Terminé' }]];
+  const FRK = { fd: 'ff', dd: 'df', sd: 'sf', fmd: 'fmf' };
   const strip = (v) => String(v).replace(/<[^>]+>/g, '').replace(/\\n/g, '\n').trim();
-  const texts = $derived(d ? TEXTS.map(([e, g, label]) => [label, strip((app.lang === 'de' && g && d[g]) || d[e] || '')]).filter(([, v]) => v) : []);
+  const texts = $derived(d ? TEXTS.map(([e, g, label]) => [label, strip((app.lang === 'de' && g && d[g]) || (app.lang === 'fr' && g && d[FRK[g]]) || d[e] || '')]).filter(([, v]) => v) : []);
   const listOf = (k) => (k === 'costs' ? d.costs.map((c) => (c.item ? { ...c.item, a: c.a } : { money: c.a })) : d[k]);
 
   // Relation sections in display order
   const SECTIONS = [
-    ['drops', { de: 'Erbeutet von', en: 'Dropped by' }], ['vendors', { de: 'Verkauft von', en: 'Sold by' }],
-    ['quests', { de: 'Questbelohnung', en: 'Quest reward' }], ['craftedBy', { de: 'Hergestellt durch', en: 'Crafted by' }],
-    ['containedIn', { de: 'Enthalten in', en: 'Contained in' }], ['contains', { de: 'Enthält', en: 'Contains' }],
-    ['challenges', { de: 'Herausforderungen', en: 'Challenges' }], ['factionRewards', { de: 'Rufbelohnung', en: 'Reputation reward' }],
-    ['episodes', { de: 'Pfad-Episoden', en: 'Path episodes' }], ['salvage', { de: 'Wiederverwertung ergibt', en: 'Salvages into' }],
-    ['salvagedFrom', { de: 'Wiederverwertet aus', en: 'Salvaged from' }], ['usedIn', { de: 'Material für', en: 'Used in' }],
-    ['effects', { de: 'Effekte', en: 'Effects' }],
-    ['sells', { de: 'Verkauft', en: 'Sells' }], ['spells', { de: 'Fähigkeiten', en: 'Abilities' }],
-    ['starts', { de: 'Startet Quests', en: 'Starts quests' }], ['finishes', { de: 'Beendet Quests', en: 'Ends quests' }],
-    ['questTarget', { de: 'Questziel in', en: 'Quest target in' }], ['events', { de: 'Events', en: 'Events' }],
-    ['missions', { de: 'Pfad-Missionen', en: 'Path missions' }],
-    ['objectives', { de: 'Ziele', en: 'Objectives' }], ['rewardItems', { de: 'Belohnungen', en: 'Rewards' }],
-    ['rewardCurrencies', { de: 'Währungen', en: 'Currencies' }], ['rewardRep', { de: 'Ruf', en: 'Reputation' }],
-    ['givers', { de: 'Questgeber', en: 'Quest giver' }], ['finishers', { de: 'Abgabe bei', en: 'Turn in to' }],
-    ['targets', { de: 'Ziele', en: 'Targets' }], ['zones', { de: 'Gebiete', en: 'Zones' }],
-    ['rewards', { de: 'Belohnungen', en: 'Rewards' }], ['creatures', { de: 'Kreaturen', en: 'Creatures' }],
-    ['materials', { de: 'Materialien', en: 'Materials' }], ['items', { de: 'Gegenstände', en: 'Items' }],
-    ['titles', { de: 'Titel', en: 'Titles' }], ['achievements', { de: 'Erfolge', en: 'Achievements' }],
-    ['buys', { de: 'Damit kaufbar', en: 'Buys' }], ['costs', { de: 'Kosten', en: 'Costs' }],
+    ['drops', { de: 'Erbeutet von', en: 'Dropped by', fr: 'Laissé par' }], ['vendors', { de: 'Verkauft von', en: 'Sold by', fr: 'Vendu par' }],
+    ['quests', { de: 'Questbelohnung', en: 'Quest reward', fr: 'Récompense de quête' }], ['craftedBy', { de: 'Hergestellt durch', en: 'Crafted by', fr: 'Fabriqué par' }],
+    ['containedIn', { de: 'Enthalten in', en: 'Contained in', fr: 'Contenu dans' }], ['contains', { de: 'Enthält', en: 'Contains', fr: 'Contient' }],
+    ['challenges', { de: 'Herausforderungen', en: 'Challenges', fr: 'Défis' }], ['factionRewards', { de: 'Rufbelohnung', en: 'Reputation reward', fr: 'Récompense de réputation' }],
+    ['episodes', { de: 'Pfad-Episoden', en: 'Path episodes', fr: 'Épisodes de voie' }], ['salvage', { de: 'Wiederverwertung ergibt', en: 'Salvages into', fr: 'Se récupère en' }],
+    ['salvagedFrom', { de: 'Wiederverwertet aus', en: 'Salvaged from', fr: 'Récupéré de' }], ['usedIn', { de: 'Material für', en: 'Used in', fr: 'Utilisé dans' }],
+    ['effects', { de: 'Effekte', en: 'Effects', fr: 'Effets' }],
+    ['sells', { de: 'Verkauft', en: 'Sells', fr: 'Vend' }], ['spells', { de: 'Fähigkeiten', en: 'Abilities', fr: 'Capacités' }],
+    ['starts', { de: 'Startet Quests', en: 'Starts quests', fr: 'Commence des quêtes' }], ['finishes', { de: 'Beendet Quests', en: 'Ends quests', fr: 'Termine des quêtes' }],
+    ['questTarget', { de: 'Questziel in', en: 'Quest target in', fr: 'Cible de quête dans' }], ['events', { de: 'Events', en: 'Events', fr: 'Événements' }],
+    ['missions', { de: 'Pfad-Missionen', en: 'Path missions', fr: 'Missions de voie' }],
+    ['objectives', { de: 'Ziele', en: 'Objectives', fr: 'Objectifs' }], ['rewardItems', { de: 'Belohnungen', en: 'Rewards', fr: 'Récompenses' }],
+    ['rewardCurrencies', { de: 'Währungen', en: 'Currencies', fr: 'Monnaies' }], ['rewardRep', { de: 'Ruf', en: 'Reputation', fr: 'Réputation' }],
+    ['givers', { de: 'Questgeber', en: 'Quest giver', fr: 'Donneur de quête' }], ['finishers', { de: 'Abgabe bei', en: 'Turn in to', fr: 'À rendre à' }],
+    ['targets', { de: 'Ziele', en: 'Targets', fr: 'Cibles' }], ['zones', { de: 'Gebiete', en: 'Zones', fr: 'Zones' }],
+    ['rewards', { de: 'Belohnungen', en: 'Rewards', fr: 'Récompenses' }], ['creatures', { de: 'Kreaturen', en: 'Creatures', fr: 'Créatures' }],
+    ['materials', { de: 'Materialien', en: 'Materials', fr: 'Matériaux' }], ['items', { de: 'Gegenstände', en: 'Items', fr: 'Objets' }],
+    ['titles', { de: 'Titel', en: 'Titles', fr: 'Titres' }], ['achievements', { de: 'Erfolge', en: 'Achievements', fr: 'Hauts faits' }],
+    ['buys', { de: 'Damit kaufbar', en: 'Buys', fr: 'Achète' }], ['costs', { de: 'Kosten', en: 'Costs', fr: 'Coûts' }],
   ];
-  const OVERRIDE = { creatures: { drops: { de: 'Beute', en: 'Loot' } } };
+  const OVERRIDE = { creatures: { drops: { de: 'Beute', en: 'Loot', fr: 'Butin' } } };
   const sections = $derived(d ? SECTIONS.map(([k, l]) => [k, OVERRIDE[type]?.[k] || l]).filter(([k]) => Array.isArray(d[k]) && d[k].length && !(type === 'creatures' && k === 'zones')) : []);
 
-  const RAW_SKIP = new Set(['n', 'nd', 'i', 'id', 'jid', 'fd', 'dd', 'sd', 'fmd', 'coords', 'shots', 'map', 'mapPts']);
+  const RAW_SKIP = new Set(['n', 'nd', 'nf', 'i', 'id', 'jid', 'fd', 'dd', 'sd', 'fmd', 'ff', 'df', 'sf', 'fmf', 'coords', 'shots', 'map', 'mapPts']);
   const raw = $derived(d ? Object.entries(d).filter(([k, v]) => !RAW_SKIP.has(k) && !k.endsWith('N') && (typeof v !== 'object' || v === null)) : []);
   const contractRewards = $derived(extra && d ? extra.filter((r) => r.ctype === d.contract_type) : []);
-  const otherName = $derived(d && (app.lang === 'de' ? (d.nd && d.nd !== d.n ? d.n : null) : d.nd && d.nd !== d.n ? d.nd : null));
+  const otherName = $derived(altName(d));
   const asideShow = $derived(d && ((d.attrs?.length && type !== 'items') || d.coords?.length));
   const hasModel = ['mounts', 'pets', 'decor', 'items'].includes(type);
   const leadEntry = $derived(texts.find(([l]) => !l));
   const lead = $derived(leadEntry?.[1]);
-  const flv = $derived(d ? strip((app.lang === 'de' && d.fd) || d.flavor || '') : '');
+  const flv = $derived(d ? strip((app.lang === 'de' && d.fd) || (app.lang === 'fr' && d.ff) || d.flavor || '') : '');
   // items show their flavour text inside the tooltip; everything else keeps its own card
   const rest = $derived(type === 'items' ? texts.filter(([, v]) => v !== flv) : texts.filter((x) => x !== leadEntry));
   // the hero shows a few headline facts; plain numbers and short values only
@@ -226,7 +227,7 @@
       {#if asideShow}<aside>
         {#if d.attrs?.length && type !== 'items'}
           <section class="card">
-            <h2>{app.lang === 'de' ? 'Werte' : 'Stats'}</h2>
+            <h2>{tx('Werte', 'Stats', 'Caractéristiques')}</h2>
             <div class="stats">
               {#each d.attrs as a}
                 <span class="sn">{nm(lookups.attributes?.[a.a]) || '#' + a.a}</span>
@@ -257,7 +258,7 @@
         {/each}
         {#if contractRewards.length}
           <section class="card">
-            <h2>{app.lang === 'de' ? 'Vertragsbelohnungen' : 'Contract rewards'}</h2>
+            <h2>{tx('Vertragsbelohnungen', 'Contract rewards', 'Récompenses de contrat')}</h2>
             <RefTable items={contractRewards.filter((r) => r.item).map((r) => ({ ...r.item, tier: r.tier, a: r.a }))} kind="rewards" {lookups} />
           </section>
         {/if}

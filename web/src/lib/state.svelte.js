@@ -3,7 +3,7 @@
 const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('bezdb.lang') : null;
 
 export const app = $state({
-  lang: saved === 'en' ? 'en' : 'de',
+  lang: ['en', 'fr'].includes(saved) ? saved : 'de',
   route: parse(location.hash),
 });
 
@@ -32,5 +32,13 @@ export function go(path) {
 /** Name in the chosen language, falling back to English. */
 export function nm(o) {
   if (!o) return '';
-  return (app.lang === 'de' && o.nd) || o.n || '';
+  return (app.lang === 'de' && o.nd) || (app.lang === 'fr' && o.nf) || o.n || '';
+}
+
+/** The other-language name worth showing beside the main one (English, or German on the English page). */
+export function altName(o) {
+  if (!o) return null;
+  const main = nm(o);
+  const alt = app.lang === 'en' ? o.nd : o.n;
+  return alt && alt !== main ? alt : null;
 }

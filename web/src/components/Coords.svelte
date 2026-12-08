@@ -1,4 +1,5 @@
 <script>
+  import { tx } from '../lib/i18n.js';
   // Spawn points. Game coordinates: x east, z south (world units).
   // With a zone map ([folder, west, north, east, south]) the points sit on the game's map:
   // the texture is a square around the middle of the zone bounds, side = the longer edge.
@@ -73,15 +74,15 @@
       {#each pts as p}<circle cx={p[0]} cy={p[1]} {r} stroke-width={r * 0.35} />{/each}
     </svg>
     <div class="tools">
-      <button onclick={() => zoom(1 / 1.5)} title={de ? 'Hineinzoomen' : 'Zoom in'}>+</button>
-      <button onclick={() => zoom(1.5)} title={de ? 'Herauszoomen' : 'Zoom out'}>−</button>
-      {#if sq}<button onclick={() => (view = whole)} title={de ? 'Ganze Karte' : 'Whole map'}>⤢</button>{/if}
-      <button onclick={() => (view = null)} title={de ? 'Auf Fundorte' : 'Fit points'}>◎</button>
-      <button onclick={() => { big = !big; view = null; }} title={big ? (de ? 'Schließen' : 'Close') : (de ? 'Groß anzeigen' : 'Enlarge')}>{big ? '✕' : '⛶'}</button>
+      <button onclick={() => zoom(1 / 1.5)} title={tx('Hineinzoomen', 'Zoom in', 'Zoom avant')}>+</button>
+      <button onclick={() => zoom(1.5)} title={tx('Herauszoomen', 'Zoom out', 'Zoom arrière')}>−</button>
+      {#if sq}<button onclick={() => (view = whole)} title={tx('Ganze Karte', 'Whole map', 'Carte entière')}>⤢</button>{/if}
+      <button onclick={() => (view = null)} title={tx('Auf Fundorte', 'Fit points', 'Centrer sur les points')}>◎</button>
+      <button onclick={() => { big = !big; view = null; }} title={big ? (tx('Schließen', 'Close', 'Fermer')) : (tx('Groß anzeigen', 'Enlarge', 'Agrandir'))}>{big ? '✕' : '⛶'}</button>
     </div>
   </div>
   <p class="cap">
-    {pts.length} {de ? 'Punkte' : 'points'}{#if off > 0} · {off} {de ? 'außerhalb der Karte' : 'outside the map'}{/if}
+    {pts.length} {tx('Punkte', 'points', 'points')}{#if off > 0} · {off} {tx('außerhalb der Karte', 'outside the map', 'hors de la carte')}{/if}
     · x {Math.round(v.x + v.s / 2)}, z {Math.round(v.z + v.s / 2)}
   </p>
 {/snippet}

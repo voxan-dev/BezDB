@@ -41,7 +41,7 @@ let searchIndex;
 export function searchData() {
   if (!searchIndex) {
     searchIndex = load('search.json').then((rows) =>
-      rows.map(([t, id, n, nd, i, q]) => ({ t, id, n, nd, i, q, s: (n + ' ' + (nd || '')).toLowerCase() })));
+      rows.map(([t, id, n, nd, i, q, nf]) => ({ t, id, n, nd, nf, i, q, s: (n + ' ' + (nd || '') + ' ' + (nf || '')).toLowerCase() })));
   }
   return searchIndex;
 }

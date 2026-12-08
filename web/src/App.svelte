@@ -1,6 +1,6 @@
 <script>
   import { app, setLang } from './lib/state.svelte.js';
-  import { t, L } from './lib/i18n.js';
+  import { t, L, tx } from './lib/i18n.js';
   import { TYPES, GROUPS, TOOLS } from './lib/types.js';
   import Search from './components/Search.svelte';
   import Home from './components/Home.svelte';
@@ -66,7 +66,7 @@
                   <div class="fly">
                     <a href="#/items" onclick={() => (menu = null)}>{L(v)}<span class="arr">▸</span></a>
                     <div class="subm">
-                      <div class="sh">{app.lang === 'de' ? 'Kategorien' : 'Categories'}</div>
+                      <div class="sh">{tx('Kategorien', 'Categories', 'Catégories')}</div>
                       {#each tree as f}
                         {@const one = f.cats.length === 1 ? f.cats[0] : null}
                         <div class="fly">
@@ -109,6 +109,7 @@
     <div class="lang" role="group" aria-label="Sprache / Language">
       <button class:on={app.lang === 'de'} onclick={() => setLang('de')}>DE</button>
       <button class:on={app.lang === 'en'} onclick={() => setLang('en')}>EN</button>
+      <button class:on={app.lang === 'fr'} onclick={() => setLang('fr')}>FR</button>
     </div>
   </div>
 </header>

@@ -2,13 +2,13 @@
   import Ref from './Ref.svelte';
   import Money from './Money.svelte';
   import { app, nm } from '../lib/state.svelte.js';
-  import { t, num } from '../lib/i18n.js';
+  import { t, L, num, tx } from '../lib/i18n.js';
 
   let { items, kind, lookups } = $props();
   const plain = $derived(items.length && !items[0].t); // objectives, effects, classes
   const maxC = $derived(Math.max(1, ...items.map((x) => x.c || 0)));
   const has = (k) => items.some((x) => x[k] != null && x[k] !== 0);
-  const EFFECT = { equip: { de: 'Beim Ausrüsten', en: 'On equip' }, use: { de: 'Benutzen', en: 'On use' }, proc: { de: 'Auslöser', en: 'On proc' } };
+  const EFFECT = { equip: { de: 'Beim Ausrüsten', en: 'On equip', fr: 'Quand équipé' }, use: { de: 'Benutzen', en: 'On use', fr: 'Utilisation' }, proc: { de: 'Auslöser', en: 'On proc', fr: 'Au déclenchement' } };
 </script>
 
 {#if plain}
@@ -16,7 +16,7 @@
     {#each items as x}
       <li>
         {#if x.s}<Ref r={x.s} />{:else if x.money != null}<Money v={x.money} />{:else}{nm(x) || x.text || JSON.stringify(x)}{/if}
-        {#if x.k}<span class="muted">· {EFFECT[x.k]?.[app.lang]}</span>{/if}
+        {#if x.k}<span class="muted">· {L(EFFECT[x.k])}</span>{/if}
         {#if x.a}<span class="muted">× {num(x.a)}</span>{/if}
       </li>
     {/each}
@@ -29,7 +29,7 @@
           <td class="r"><Ref r={x} /></td>
           {#if has('by')}<td class="sm">{#if x.by}<Ref r={x.by} icon={false} />{/if}</td>{/if}
           {#if has('a')}<td class="num">× {num(x.a)}</td>{/if}
-          {#if has('tier')}<td class="num muted">{app.lang === 'de' ? 'Stufe' : 'Tier'} {x.tier}</td>{/if}
+          {#if has('tier')}<td class="num muted">{tx('Stufe', 'Tier', 'Palier')} {x.tier}</td>{/if}
           {#if has('rep')}<td class="num muted">{num(x.rep)}</td>{/if}
           {#if has('p')}<td class="num">{#if x.p}<Money v={x.p} cu={x.cu} />{/if}{#if x.ap}<span class="muted"> + </span><Money v={x.ap} cu={x.acu} />{/if}</td>{/if}
           {#if has('c')}

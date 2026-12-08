@@ -83,6 +83,22 @@ class Ctx:
         for k, v in s.tr.items():
             s.trn.setdefault(k.strip().lower(), v)
         s.en, s.dex = en, de
+        # French (optional): keyed by the (English, German) pair of the same text id, which tells apart
+        # English wordings that have several translations; plain English wording as the fallback.
+        s.trf_pair, s.trf_en = {}, {}
+        if getattr(a, 'fr', None) and os.path.exists(a.fr):
+            fr = load_texts(a.fr)
+            cp, ce = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
+            for k, v in en.items():
+                f = fr.get(k)
+                if not (f and v):
+                    continue
+                cp[(v, de.get(k))][f] += 1
+                ce[v][f] += 1
+            pick = lambda v, c: tidy(max(c.items(), key=lambda kv: _score(v, *kv))[0])  # noqa: E731
+            s.trf_pair = {k: pick(k[0], c) for k, c in cp.items()}
+            s.trf_en = {v: pick(v, c) for v, c in ce.items()}
+            print('  French texts:', len(fr), flush=True)
         s.client = a.client_json
         s.direct = {}  # (type, jabbithole id) -> German text from the matching client row
         s.out = a.out
@@ -96,6 +112,12 @@ class Ctx:
         if not en:
             return None
         return s.tr.get(en) or s.trn.get(en.strip().lower())
+
+    def fr(s, en, de=None):
+        """French text for an English (and, if known, German) text."""
+        if not en:
+            return None
+        return s.trf_pair.get((en, de)) or s.trf_en.get(en) or s.trf_en.get(en.strip())
 
     def client_rows(s, name):
         path = os.path.join(s.client, name + '.json')
@@ -157,7 +179,34 @@ def rowdict(r, drop=()):
     return out
 
 
+# German field -> (English fields, French field): every record that carries a German text also gets the French one
+FR_KEYS = {'nd': (('n',), 'nf'), 'fd': (('flavor',), 'ff'), 'dd': (('description',), 'df'),
+           'sd': (('summary', 'summary_text', 'qsummary'), 'sf'), 'fmd': (('format',), 'fmf')}
+CTX = None
+
+
+def add_french(o):
+    if isinstance(o, list):
+        for x in o:
+            add_french(x)
+    elif isinstance(o, dict):
+        for x in list(o.values()):
+            if isinstance(x, (list, dict)):
+                add_french(x)
+        if CTX is None or not CTX.trf_en:
+            return
+        for dk, (eks, fk) in FR_KEYS.items():
+            if fk in o:
+                continue
+            en = next((o[e] for e in eks if isinstance(o.get(e), str) and o.get(e)), None)
+            if en and (dk in o or dk == 'nd'):
+                f = CTX.fr(en, o.get(dk))
+                if f:
+                    o[fk] = f
+
+
 def dump(obj, path):
+    add_french(obj)
     with open(path, 'w', encoding='utf-8') as f:
         json.dump(obj, f, ensure_ascii=False, separators=(',', ':'))
 
@@ -165,6 +214,10 @@ def dump(obj, path):
 def write(ctx, t, cols, rows, details):
     d = os.path.join(ctx.out, t)
     os.makedirs(d, exist_ok=True)
+    if ctx.trf_en and 'nd' in cols and 'nf' not in cols:
+        ni, di = cols.index('n'), cols.index('nd')
+        cols = cols + ['nf']
+        rows = [r + [ctx.fr(r[ni], r[di])] for r in rows]
     dump({'cols': cols, 'rows': rows}, os.path.join(d, 'list.json'))
     nb = max(1, math.ceil(len(details) / 400))
     buckets = collections.defaultdict(dict)
@@ -215,10 +268,13 @@ def main():
     ap.add_argument('--jh', required=True)
     ap.add_argument('--en', required=True)
     ap.add_argument('--de', required=True)
+    ap.add_argument('--fr', help='fr-FR.bin (optional): adds French texts (nf, ff, df, sf, fmf)')
     ap.add_argument('--client-json', required=True, help='client tables as JSON (tbl_extractor --batch output)')
     ap.add_argument('--out', required=True)
     a = ap.parse_args()
+    global CTX
     ctx = Ctx(a)
+    CTX = ctx
     for args in (('lk:item_families', 'item_families', 'Item2Family', 'localizedTextId'),
                  ('lk:item_categories', 'item_categories', 'Item2Category', 'localizedTextId'),
                  ('lk:item_types', 'item_types', 'Item2Type', 'localizedTextId'),
@@ -252,6 +308,10 @@ def main():
     paths = lookup('player_paths'); classes = lookup('player_classes'); tskills = lookup('tradeskills')
     dtypes = lookup('housing_decor_types'); achg = lookup('achievement_groups')
     lookup('currencies')
+    # client wording that reads wrong in German: the chest slot is "Brust", not "Truhe" (box)
+    for (t, i), nd in {('item_slots', 7): 'Brust'}.items():
+        if i in lk.get(t, {}):
+            lk[t][i]['nd'] = nd
     # zone maps: Jabbithole zone id -> [map folder, west, north, east, south] (world units)
     zmaps = {int(r['id']): [r['mapasset'].lower(), int(r['bound_west']), int(r['bound_north']), int(r['bound_east']), int(r['bound_south'])]
              for r in q('select * from zones') if r['mapasset'] and r['bound_west'] not in (None, '')}
@@ -567,7 +627,7 @@ def main():
             lambda r: [clean(r['etype']), clean(r['currency_id']), clean(r['cost'])], lambda r, d: None)
 
     # ---- search, meta, icon list ----
-    srch = [[k[0], k[1], v['n'], v.get('nd'), v.get('i'), v.get('q')] for k, v in ctx.names.items() if v.get('n')]
+    srch = [[k[0], k[1], v['n'], v.get('nd'), v.get('i'), v.get('q'), ctx.fr(v['n'], v.get('nd'))] for k, v in ctx.names.items() if v.get('n')]
     dump(srch, os.path.join(a.out, 'search.json'))
     dump(meta, os.path.join(a.out, 'meta.json'))
     with open(os.path.join(a.out, '..', 'icons.json'), 'w') as f:

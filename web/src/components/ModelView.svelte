@@ -1,4 +1,5 @@
 <script>
+  import { tx } from '../lib/i18n.js';
   // 3D view of a mount, pet, decor or item model (objects/, built by pipeline/build_objects.py)
   import { onMount } from 'svelte';
   import * as THREE from 'three';
@@ -168,10 +169,10 @@
 </script>
 
 <section class="mv" class:card={!bare} class:bare class:hidden={state === 'none'}>
-  {#if !bare}<h2>{de ? '3D-Modell' : '3D model'}</h2>{/if}
+  {#if !bare}<h2>{tx('3D-Modell', '3D model', 'Modèle 3D')}</h2>{/if}
   <div class="canvas" bind:this={host}></div>
-  {#if state === 'loading'}<div class="status">{de ? 'Lädt Modell …' : 'Loading model …'}</div>{/if}
-  <p class="hint">{de ? 'Ziehen dreht, Mausrad zoomt, Rechtsklick verschiebt.' : 'Drag to rotate, wheel to zoom, right-drag to pan.'}</p>
+  {#if state === 'loading'}<div class="status">{tx('Lädt Modell …', 'Loading model …', 'Chargement du modèle …')}</div>{/if}
+  <p class="hint">{tx('Ziehen dreht, Mausrad zoomt, Rechtsklick verschiebt.', 'Drag to rotate, wheel to zoom, right-drag to pan.', 'Glisser pour tourner, molette pour zoomer, clic droit pour déplacer.')}</p>
 </section>
 
 <style>

@@ -4,7 +4,7 @@
   // ApolloColors.xml, helper order and colours from the tooltip addon.
   import Money from './Money.svelte';
   import { app, nm } from '../lib/state.svelte.js';
-  import { num } from '../lib/i18n.js';
+  import { num, tx } from '../lib/i18n.js';
 
   let { d, lookups } = $props();
   // the game's headline font, from the client (relative URL so the site works from any folder)
@@ -25,9 +25,9 @@
   const budget = $derived((d.attrs || []).filter((a) => !a.innate));
   const typeName = $derived(lk('item_types', d.item_type_id) || lk('item_categories', d.item_category_id) || '');
   const slot = $derived(lk('item_slots', d.item_slot_id));
-  const flavor = $derived(String((de && d.fd) || d.flavor || '').replace(/<[^>]+>/g, '').replace(/\\n/g, '\n').trim());
-  const bind = $derived(d.binds_on === 1 ? (de ? 'Beim Aufheben gebunden' : 'Bind on Pickup') : d.binds_on === 2 ? (de ? 'Beim Ausrüsten gebunden' : 'Bind on Equip') : null);
-  const armorInnate = $derived(innate.some((a) => /armor|rüstung/i.test(attr(a))));
+  const flavor = $derived(String((de && d.fd) || (app.lang === 'fr' && d.ff) || d.flavor || '').replace(/<[^>]+>/g, '').replace(/\\n/g, '\n').trim());
+  const bind = $derived(d.binds_on === 1 ? (tx('Beim Aufheben gebunden', 'Bind on Pickup', 'Lié quand ramassé')) : d.binds_on === 2 ? (tx('Beim Ausrüsten gebunden', 'Bind on Equip', 'Lié quand équipé')) : null);
+  const armorInnate = $derived(innate.some((a) => a.a === 117 || /armor|rüstung|armure/i.test(attr(a))));
   const hasInnate = $derived(d.weapon_damage_min || (d.cached_armor_value && !armorInnate) || innate.length);
 </script>
 
@@ -41,31 +41,31 @@
     </div>
 
     <div class="basic">
-      {#if d.effective_level}<div>{de ? 'Gegenstandsstufe' : 'Item Level'} {d.effective_level}</div>{/if}
+      {#if d.effective_level}<div>{tx('Gegenstandsstufe', 'Item Level', 'Niveau d’objet')} {d.effective_level}</div>{/if}
       {#if bind}<div>{bind}</div>{/if}
-      {#if d.is_unique}<div>{de ? 'Einzigartig' : 'Unique'}</div>{/if}
-      {#if d.required_level}<div>{de ? 'Benötigt Stufe' : 'Requires Level'} {d.required_level}</div>{/if}
-      {#if d.stacks > 1}<div>{de ? 'Stapel' : 'Stack'}: {d.stacks}</div>{/if}
-      {#if slot}<div>{de ? 'Platz' : 'Slot'}: {slot}</div>{/if}
+      {#if d.is_unique}<div>{tx('Einzigartig', 'Unique', 'Unique')}</div>{/if}
+      {#if d.required_level}<div>{tx('Benötigt Stufe', 'Requires Level', 'Niveau requis')} {d.required_level}</div>{/if}
+      {#if d.stacks > 1}<div>{tx('Stapel', 'Stack', 'Pile')}: {d.stacks}</div>{/if}
+      {#if slot}<div>{tx('Platz', 'Slot', 'Emplacement')}: {slot}</div>{/if}
     </div>
-    {#if d.classes?.length}<div class="green">{de ? 'Klassen' : 'Classes'}: {d.classes.map(nm).join(', ')}</div>{/if}
+    {#if d.classes?.length}<div class="green">{tx('Klassen', 'Classes', 'Classes')}: {d.classes.map(nm).join(', ')}</div>{/if}
 
     {#if hasInnate}
       <div class="sep" aria-hidden="true"></div>
-      {#if d.weapon_damage_min}<div class="innate">{num(d.weapon_damage_min)} – {num(d.weapon_damage_max)} {de ? 'Waffenschaden' : 'Weapon Damage'}</div>{/if}
-      {#if d.cached_armor_value && !armorInnate}<div class="innate">{num(d.cached_armor_value)} {de ? 'Rüstung' : 'Armor'}</div>{/if}
+      {#if d.weapon_damage_min}<div class="innate">{num(d.weapon_damage_min)} – {num(d.weapon_damage_max)} {tx('Waffenschaden', 'Weapon Damage', 'Dégâts de l’arme')}</div>{/if}
+      {#if d.cached_armor_value && !armorInnate}<div class="innate">{num(d.cached_armor_value)} {tx('Rüstung', 'Armor', 'Armure')}</div>{/if}
       {#each innate as a}<div class="innate">{n0(a.v)} {attr(a)}</div>{/each}
     {/if}
     {#each budget as a}<div class="budget">{n0(a.v)} {attr(a)}</div>{/each}
-    {#if d.has_random_attribute}<div class="budget dim">{de ? '+ zufällige Werte' : '+ random stats'}</div>{/if}
-    {#if d.power}<div class="budget dim">{de ? 'Macht' : 'Power'} {num(d.power)}</div>{/if}
+    {#if d.has_random_attribute}<div class="budget dim">{tx('+ zufällige Werte', '+ random stats', '+ caractéristiques aléatoires')}</div>{/if}
+    {#if d.power}<div class="budget dim">{tx('Macht', 'Power', 'Puissance')} {num(d.power)}</div>{/if}
 
     {#if flavor}<div class="flavor">{flavor}</div>{/if}
 
     {#if d.durability || d.sold_for_amount}
       <div class="mon">
-        {#if d.durability}<div class="cyan">{de ? 'Haltbarkeit' : 'Durability'}: {d.durability}/{d.durability}</div>{/if}
-        {#if d.sold_for_amount}<div class="sell"><span>{de ? 'Verkaufspreis' : 'Sell Price'}</span><Money v={d.sold_for_amount} cu={d.sold_for_currency} /></div>{/if}
+        {#if d.durability}<div class="cyan">{tx('Haltbarkeit', 'Durability', 'Durabilité')}: {d.durability}/{d.durability}</div>{/if}
+        {#if d.sold_for_amount}<div class="sell"><span>{tx('Verkaufspreis', 'Sell Price', 'Prix de vente')}</span><Money v={d.sold_for_amount} cu={d.sold_for_currency} /></div>{/if}
       </div>
     {/if}
   </div>

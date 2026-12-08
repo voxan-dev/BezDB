@@ -1,4 +1,5 @@
 <script>
+  import { tx } from '../lib/i18n.js';
   // Live 3D preview of a character: the race's body model plus the models of the chosen
   // options, all textured with one skin atlas put together from the options' region textures.
   // Data from pipeline/build_models.py (models/*.json, geo/*.bin, tex/*.tex).
@@ -232,7 +233,7 @@
   async function update() {
     const my = ++token;
     if (!renderer) return;
-    status = de ? 'Lädt Modell …' : 'Loading model …';
+    status = tx('Lädt Modell …', 'Loading model …', 'Chargement du modèle …');
     const d = await getDoc(race, gender);
     if (my !== token) return;
     if (!d) { missing = true; status = ''; return; }
@@ -376,17 +377,17 @@
   <div class="canvas" bind:this={host}></div>
   {#if status}<div class="status">{status}</div>{/if}
   {#if missing}
-    <div class="missing">{de ? 'Für diese Kombination gibt es noch keine Modelldaten. Baue die Daten mit build_all.py neu.' : 'No model data for this combination yet. Rebuild the data with build_all.py.'}</div>
+    <div class="missing">{tx('Für diese Kombination gibt es noch keine Modelldaten. Baue die Daten mit build_all.py neu.', 'No model data for this combination yet. Rebuild the data with build_all.py.', 'Pas encore de données de modèle pour cette combinaison. Reconstruis les données avec build_all.py.')}</div>
   {/if}
   <div class="cams">
-    <button onclick={() => frame('body')}>{de ? 'Körper' : 'Body'}</button>
-    <button onclick={() => frame('face')}>{de ? 'Gesicht' : 'Face'}</button>
+    <button onclick={() => frame('body')}>{tx('Körper', 'Body', 'Corps')}</button>
+    <button onclick={() => frame('face')}>{tx('Gesicht', 'Face', 'Visage')}</button>
   </div>
   <div class="poses">
-    <button class:on={stand} onclick={() => (stand = true)}>{de ? 'Stehen' : 'Stand'}</button>
-    <button class:on={!stand} onclick={() => (stand = false)}>{de ? 'Grundpose' : 'Base pose'}</button>
+    <button class:on={stand} onclick={() => (stand = true)}>{tx('Stehen', 'Stand', 'Debout')}</button>
+    <button class:on={!stand} onclick={() => (stand = false)}>{tx('Grundpose', 'Base pose', 'Pose de base')}</button>
   </div>
-  <p class="hint">{de ? 'Ziehen dreht, Mausrad zoomt, Rechtsklick verschiebt.' : 'Drag to rotate, wheel to zoom, right-drag to pan.'}</p>
+  <p class="hint">{tx('Ziehen dreht, Mausrad zoomt, Rechtsklick verschiebt.', 'Drag to rotate, wheel to zoom, right-drag to pan.', 'Glisser pour tourner, molette pour zoomer, clic droit pour déplacer.')}</p>
 </div>
 
 <style>

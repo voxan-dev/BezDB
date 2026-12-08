@@ -70,6 +70,8 @@ def main():
     if not os.path.isdir(os.path.join(w, 'lang')):
         run(py, '-I', unpack, 'extract', idx('ClientDataEN'), 'en-US.bin', os.path.join(w, 'lang'), '--flat')
         run(py, '-I', unpack, 'extract', idx('ClientDataDE'), 'de-DE.bin', os.path.join(w, 'lang'), '--flat')
+        if os.path.exists(idx('ClientDataFR')):
+            run(py, '-I', unpack, 'extract', idx('ClientDataFR'), 'fr-FR.bin', os.path.join(w, 'lang'), '--flat')
     if not os.path.isdir(os.path.join(w, 'DB-json')):
         run(py, '-I', tbl, '--batch', os.path.join(w, 'client', 'DB'), os.path.join(w, 'DB-json'))
     if not os.path.isdir(os.path.join(w, 'client', 'Art', 'Item', 'Armor')):
@@ -82,9 +84,9 @@ def main():
 
     data = os.path.join(a.out, 'data')
     shutil.rmtree(data, ignore_errors=True)
-    en, de = os.path.join(w, 'lang', 'en-US.bin'), os.path.join(w, 'lang', 'de-DE.bin')
-    run(py, os.path.join(HERE, 'build_data.py'), '--jh', jh, '--en', en, '--de', de, '--client-json', os.path.join(w, 'DB-json'), '--out', data)
-    run(py, os.path.join(HERE, 'build_customizer.py'), '--client-json', os.path.join(w, 'DB-json'), '--en', en, '--de', de,
+    en, de, fr = (os.path.join(w, 'lang', f) for f in ('en-US.bin', 'de-DE.bin', 'fr-FR.bin'))
+    run(py, os.path.join(HERE, 'build_data.py'), '--jh', jh, '--en', en, '--de', de, '--fr', fr, '--client-json', os.path.join(w, 'DB-json'), '--out', data)
+    run(py, os.path.join(HERE, 'build_customizer.py'), '--client-json', os.path.join(w, 'DB-json'), '--en', en, '--de', de, '--fr', fr,
         '--out', os.path.join(data, 'customizer.json'))
     run(py, os.path.join(HERE, 'build_icons.py'), '--client', os.path.join(w, 'client'), '--icons', os.path.join(a.out, 'icons.json'),
         '--out', os.path.join(a.out, 'icons'))

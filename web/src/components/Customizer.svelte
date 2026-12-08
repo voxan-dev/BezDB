@@ -1,7 +1,7 @@
 <script>
   import { app, nm } from '../lib/state.svelte.js';
   import { decode, encode } from '../lib/charcode.js';
-  import { t, num } from '../lib/i18n.js';
+  import { t, L, num, tx } from '../lib/i18n.js';
   import Money from './Money.svelte';
   const preview = import('./Preview3D.svelte'); // three.js: only loaded here
 
@@ -17,7 +17,7 @@
   let raw = $state(null);
   let face = $state({});
   // creation outfits (preview only): class and gear set 0-2, null = none
-  const CLASSES = [[1, 'Warrior', 'Krieger'], [2, 'Engineer', 'Techniker'], [3, 'Esper', 'Esper'], [4, 'Medic', 'Sanitäter'], [5, 'Stalker', 'Meuchler'], [7, 'Spellslinger', 'Arkanschütze']];
+  const CLASSES = [[1, 'Warrior', 'Krieger', 'Guerrier'], [2, 'Engineer', 'Techniker', 'Ingénieur'], [3, 'Esper', 'Esper', 'Esper'], [4, 'Medic', 'Sanitäter', 'Toubib'], [5, 'Stalker', 'Meuchler', 'Rôdeur'], [7, 'Spellslinger', 'Arkanschütze', 'Arcanero']];
   let cls = $state(1);
   let tier = $state(null);
   const outfit = $derived(tier === null ? null : [cls, tier]);         // face slider values by CustomizationParameter id (preview only)
@@ -31,9 +31,9 @@
   $effect(() => { key; face = {}; });
 
   const ERR = {
-    base64: { de: 'Das ist kein gültiger Code (Base64).', en: 'Not a valid code (base64).' },
-    zlib: { de: 'Der Code ist beschädigt oder unvollständig.', en: 'The code is damaged or incomplete.' },
-    magic: { de: 'Das ist kein Charakter-Code.', en: 'This is not a character code.' },
+    base64: { de: 'Das ist kein gültiger Code (Base64).', en: 'Not a valid code (base64).', fr: 'Code invalide (base64).' },
+    zlib: { de: 'Der Code ist beschädigt oder unvollständig.', en: 'The code is damaged or incomplete.', fr: 'Le code est endommagé ou incomplet.' },
+    magic: { de: 'Das ist kein Charakter-Code.', en: 'This is not a character code.', fr: 'Ce n’est pas un code de personnage.' },
   };
 
   function reset() {
@@ -68,7 +68,7 @@
       raw = d;
       char = { version: d.version, race: d.race, gender: d.gender, faction: d.faction, labels: { ...d.labels }, sliders: d.sliders };
     } catch (e) {
-      error = (ERR[e.message] || { de: e.message, en: e.message })[app.lang];
+      error = L(ERR[e.message]) || e.message;
     }
   }
   if (input) load();
@@ -106,7 +106,7 @@
     setTimeout(() => (copied = false), 1500);
   }
   // Humans of the Dominion are called Cassians
-  const CASSIAN = { n: 'Cassian', nd: 'Cassianer' };
+  const CASSIAN = { n: 'Cassian', nd: 'Cassianer', nf: 'Cassien' };
   const raceName = (id) => {
     const r = data.races[id];
     if (!r) return '#' + id;
@@ -118,16 +118,17 @@
 
 <div class="page">
   <div class="head">
-    <h1>{de ? 'Charakter-Customizer' : 'Character customizer'}</h1>
-    <p class="muted">{de
-      ? 'Füge einen Code aus dem Spiel ein („Charakter-Anpassungscode“) oder stelle einen neuen Charakter zusammen. Den fertigen Code kopierst du zurück ins Spiel und klickst dort „Charakter aktualisieren“.'
-      : 'Paste a code from the game (“Character Customization Code”) or build a new character. Copy the result back into the game and click “Update Character”.'}</p>
+    <h1>{tx('Charakter-Customizer', 'Character customizer', 'Création de personnage')}</h1>
+    <p class="muted">{tx(
+      'Füge einen Code aus dem Spiel ein („Charakter-Anpassungscode“) oder stelle einen neuen Charakter zusammen. Den fertigen Code kopierst du zurück ins Spiel und klickst dort „Charakter aktualisieren“.',
+      'Paste a code from the game (“Character Customization Code”) or build a new character. Copy the result back into the game and click “Update Character”.',
+      'Colle un code du jeu (« Code de personnalisation du personnage ») ou crée un nouveau personnage. Recopie ensuite le code dans le jeu et clique sur « Mettre à jour le personnage ».')}</p>
   </div>
 
   <section class="card paste">
     <input type="text" bind:value={input} placeholder="eNrj…" spellcheck="false" onkeydown={(e) => e.key === 'Enter' && load()} />
-    <button class="btn primary" onclick={load} disabled={!input.trim()}>{de ? 'Code lesen' : 'Read code'}</button>
-    <button class="btn" onclick={() => { input = ''; raw = null; error = ''; reset(); }}>{de ? 'Neu' : 'New'}</button>
+    <button class="btn primary" onclick={load} disabled={!input.trim()}>{tx('Code lesen', 'Read code', 'Lire le code')}</button>
+    <button class="btn" onclick={() => { input = ''; raw = null; error = ''; reset(); }}>{tx('Neu', 'New', 'Nouveau')}</button>
     {#if error}<p class="err">{error}</p>{/if}
   </section>
 
@@ -135,15 +136,15 @@
     <div class="grid">
       <div class="col">
       <section class="card base">
-        <h2>{de ? 'Grundlage' : 'Basics'}</h2>
+        <h2>{tx('Grundlage', 'Basics', 'Bases')}</h2>
         <div class="seg">
           {#each Object.entries(data.factions) as [f, v]}
             <button class:on={char.faction === +f} onclick={() => setFaction(+f)}>{nm(v)}</button>
           {/each}
         </div>
         <div class="seg">
-          <button class:on={char.gender === 0} disabled={!allowed(char.race, 0, char.faction)} onclick={() => setGender(0)}>{de ? 'Männlich' : 'Male'}</button>
-          <button class:on={char.gender === 1} disabled={!allowed(char.race, 1, char.faction)} onclick={() => setGender(1)}>{de ? 'Weiblich' : 'Female'}</button>
+          <button class:on={char.gender === 0} disabled={!allowed(char.race, 0, char.faction)} onclick={() => setGender(0)}>{tx('Männlich', 'Male', 'Masculin')}</button>
+          <button class:on={char.gender === 1} disabled={!allowed(char.race, 1, char.faction)} onclick={() => setGender(1)}>{tx('Weiblich', 'Female', 'Féminin')}</button>
         </div>
         <div class="races">
           {#each Object.keys(data.races) as r}
@@ -151,42 +152,42 @@
             <button class="race" class:on={char.race === +r} disabled={!ok} onclick={() => setRace(+r)}>{raceName(r)}</button>
           {/each}
         </div>
-        <button class="btn shuffle" onclick={randomize}>🎲 {de ? 'Zufällig' : 'Randomize'}</button>
+        <button class="btn shuffle" onclick={randomize}>🎲 {tx('Zufällig', 'Randomize', 'Aléatoire')}</button>
       </section>
       <section class="card out">
-        <h2>{de ? 'Dein Code' : 'Your code'}</h2>
-        <div class="summary">{nm(data.factions[char.faction])} · {raceName(char.race)} · {char.gender ? (de ? 'weiblich' : 'female') : (de ? 'männlich' : 'male')}</div>
+        <h2>{tx('Dein Code', 'Your code', 'Ton code')}</h2>
+        <div class="summary">{nm(data.factions[char.faction])} · {raceName(char.race)} · {char.gender ? (tx('weiblich', 'female', 'féminin')) : (tx('männlich', 'male', 'masculin'))}</div>
         <textarea readonly rows="4" value={code} onfocus={(e) => e.currentTarget.select()}></textarea>
         <div class="row">
           <button class="btn primary" onclick={copy}>{copied ? t('copied') : t('copy')}</button>
-          <a class="btn" href="#/customizer?code={encodeURIComponent(code)}">{de ? 'Link' : 'Link'}</a>
+          <a class="btn" href="#/customizer?code={encodeURIComponent(code)}">{tx('Link', 'Link', 'Lien')}</a>
         </div>
         {#if raw}
           <details class="tech">
-            <summary>{de ? 'Technische Ansicht' : 'Technical view'}</summary>
+            <summary>{tx('Technische Ansicht', 'Technical view', 'Vue technique')}</summary>
             <p class="mono">{raw.raw.join(' ')}</p>
-            {#if raw.extra}<p class="err">{de ? `${raw.extra} unbekannte Werte am Ende.` : `${raw.extra} unknown values at the end.`}</p>{/if}
+            {#if raw.extra}<p class="err">{tx(`${raw.extra} unbekannte Werte am Ende.`, `${raw.extra} unknown values at the end.`, `${raw.extra} valeurs inconnues à la fin.`)}</p>{/if}
           </details>
         {/if}
       </section>
       </div>
 
       <section class="card preview">
-        <h2>{de ? 'Vorschau' : 'Preview'}</h2>
+        <h2>{tx('Vorschau', 'Preview', 'Aperçu')}</h2>
         {#await preview}<p class="muted">{t('loading')}</p>{:then mod}{@const P = mod.default}<P race={char.race} gender={char.gender} labels={char.labels} {face} {outfit} />
         <div class="outfit">
-          <label class="muted small">{de ? 'Rüstung (nur Vorschau)' : 'Armor (preview only)'}
-            <select bind:value={cls}>{#each CLASSES as [id, en, dn]}<option value={id}>{de ? dn : en}</option>{/each}</select>
+          <label class="muted small">{tx('Rüstung (nur Vorschau)', 'Armor (preview only)', 'Armure (aperçu seulement)')}
+            <select bind:value={cls}>{#each CLASSES as [id, en, dn, fn]}<option value={id}>{tx(dn, en, fn)}</option>{/each}</select>
           </label>
           <div class="tiers">
-            <button class:on={tier === null} onclick={() => (tier = null)}>{de ? 'Keine' : 'None'}</button>
-            {#each [0, 1, 2] as k}<button class:on={tier === k} onclick={() => (tier = k)}>{de ? 'Stufe' : 'Tier'} {k + 1}</button>{/each}
+            <button class:on={tier === null} onclick={() => (tier = null)}>{tx('Keine', 'None', 'Aucune')}</button>
+            {#each [0, 1, 2] as k}<button class:on={tier === k} onclick={() => (tier = k)}>{tx('Stufe', 'Tier', 'Palier')} {k + 1}</button>{/each}
           </div>
         </div>{/await}
       </section>
 
       <section class="card opts">
-        <h2>{de ? 'Aussehen' : 'Appearance'}</h2>
+        <h2>{tx('Aussehen', 'Appearance', 'Apparence')}</h2>
         {#each labelIds as l}
           {@const vals = opts[l]}
           {@const idx = vals.indexOf(char.labels[l])}
@@ -199,8 +200,8 @@
           </div>
         {/each}
         {#if faceParams.length}
-          <h2 class="sub">{de ? 'Gesichtsregler' : 'Face sliders'} <span class="tag">{de ? 'nur Vorschau' : 'preview only'}</span></h2>
-          <p class="muted small">{de ? 'Die Regler formen nur die Vorschau. In den Code kommen sie noch nicht, weil das Format der Gesichtswerte im Code noch nicht geprüft ist.' : 'These sliders only shape the preview. They are not written to the code yet, because the format of face values in the code is not verified.'}</p>
+          <h2 class="sub">{tx('Gesichtsregler', 'Face sliders', 'Curseurs du visage')} <span class="tag">{tx('nur Vorschau', 'preview only', 'aperçu seulement')}</span></h2>
+          <p class="muted small">{tx('Die Regler formen nur die Vorschau. In den Code kommen sie noch nicht, weil das Format der Gesichtswerte im Code noch nicht geprüft ist.', 'These sliders only shape the preview. They are not written to the code yet, because the format of face values in the code is not verified.', 'Ces curseurs ne modifient que l’aperçu. Ils ne sont pas encore écrits dans le code, car le format des valeurs du visage n’est pas vérifié.')}</p>
           {#each faceParams as [pid, param]}
             <div class="opt">
               <span class="lab">{param ? nm(param) : `#${pid}`}</span>
@@ -210,10 +211,10 @@
               <span class="val">{Math.round((face[pid] || 0) * 100)}</span>
             </div>
           {/each}
-          <button class="btn small-btn" onclick={() => (face = {})}>{de ? 'Gesicht zurücksetzen' : 'Reset face'}</button>
+          <button class="btn small-btn" onclick={() => (face = {})}>{tx('Gesicht zurücksetzen', 'Reset face', 'Réinitialiser le visage')}</button>
         {/if}
         {#if char.sliders.length}
-          <p class="muted small">{de ? `${char.sliders.length} Gesichtsregler im Code (werden übernommen).` : `${char.sliders.length} face sliders in the code (kept as they are).`}</p>
+          <p class="muted small">{tx(`${char.sliders.length} Gesichtsregler im Code (werden übernommen).`, `${char.sliders.length} face sliders in the code (kept as they are).`, `${char.sliders.length} curseurs du visage dans le code (conservés tels quels).`)}</p>
         {/if}
       </section>
 
