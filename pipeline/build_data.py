@@ -263,6 +263,50 @@ def item_tree(rows):
     return tree
 
 
+PLACEHOLDER = re.compile(r'^Item(Family|Category|Type)-\d+$')
+
+
+def fix_item_names(lk, rows):
+    """Use the names the game shows in item tooltips where the category table has internal ones.
+
+    - Weapon categories carry old internal names (e.g. "Weapon - Paddles"); the tooltip shows the item type ("Resonators").
+    - Categories without a name ("ItemCategory-7") take their family's name, types without one ("ItemType-180") their category's.
+    """
+    fams, typs = {}, {}
+    for r in rows:
+        fam, cat, typ = r[5], r[6], r[7]
+        if cat is None:
+            continue
+        fams.setdefault(cat, collections.Counter())[fam] += 1
+        typs.setdefault(cat, collections.Counter())[typ] += 1
+    cats, types, families = lk['item_categories'], lk['item_types'], lk['item_families']
+    keys = ('n', 'nd')  # French is added later from these (add_french)
+    for cat, c in cats.items():
+        if cat not in typs:
+            continue
+        typ, n = typs[cat].most_common(1)[0]
+        t = types.get(typ)
+        if c['n'].startswith('Weapon - ') and t and not PLACEHOLDER.match(t['n']) and n >= .95 * sum(typs[cat].values()):
+            for k in keys:
+                if t.get(k):
+                    c[k] = t[k]
+            c.pop('nf', None)
+        elif PLACEHOLDER.match(c['n']):
+            f = families.get(fams[cat].most_common(1)[0][0])
+            if f and not PLACEHOLDER.match(f['n']):
+                for k in keys:
+                    c[k] = f.get(k)
+                c.pop('nf', None)
+    for cat, tc in typs.items():
+        c = cats.get(cat)
+        for typ in tc:
+            t = types.get(typ)
+            if t and c and PLACEHOLDER.match(t['n']) and not PLACEHOLDER.match(c['n']):
+                for k in keys:
+                    t[k] = c.get(k)
+                t.pop('nf', None)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--jh', required=True)
@@ -427,6 +471,7 @@ def main():
         det[gid] = d
     meta['types']['items'] = write(ctx, 'items', cols, rows, det)
     meta['itemTree'] = item_tree(rows)
+    fix_item_names(lk, rows)
     del drops, vend, cin, cont, salv, salvf, iattr, det, rows
 
     # ---- creatures ----

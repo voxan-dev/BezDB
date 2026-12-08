@@ -22,19 +22,34 @@
     const kids = (fam, c, v) => {
       const named = ok(lk.item_categories[c]);
       const base = named ? `fam=${fam}&cat=${c}` : `fam=${fam}&cat=${c}`;
-      const ts = Object.entries(v.t || {}).filter(([x]) => ok(lk.item_types[x]) && !/^\?+$/.test(lk.item_types[x].n));
-      const ss = Object.entries(v.s).filter(([x]) => lk.item_slots[x]);
-      if (!named && ts.length > 1) return ts.map(([x, n]) => ({ o: lk.item_types[x], n, q: `${base}&typ=${x}` }));
+      const ts = dedupe(Object.entries(v.t || {}).filter(([x]) => ok(lk.item_types[x]) && !/^\?+$|deprecat/i.test(lk.item_types[x].n)), lk.item_types);
+      const ss = Object.entries(v.s).filter(([x]) => ok(lk.item_slots[x]) && !/^ItemSlot-/.test(lk.item_slots[x].n));
+      const sameAsFamily = lk.item_families[fam]?.n === 'Gear';  // gear kinds (shield, implant …) are item types; its slots are coarse
+      if ((!named || sameAsFamily || ss.length < 2) && ts.length > 1) return ts.map(([x, n]) => ({ o: lk.item_types[x], n, q: `${base}&typ=${x}` }));
       return ss.map(([x, n]) => ({ o: lk.item_slots[x], n, q: `${base}&slot=${x}` }));
     };
     tree = Object.entries(t).filter(([f]) => ok(lk.item_families[f])).map(([f, cats]) => ({
       id: f, o: lk.item_families[f], n: Object.values(cats).reduce((a, c) => a + c.n, 0),
-      cats: Object.entries(cats).filter(([c]) => ok(lk.item_categories[c]) || Object.keys(cats).length === 1).map(([c, v]) => ({
+      cats: dedupe(Object.entries(cats).map(([c, v]) => [c, v.n, v]), lk.item_categories).filter(([c]) => ok(lk.item_categories[c]) || Object.keys(cats).length === 1).map(([c, , v]) => ({
         id: c, o: lk.item_categories[c], strip, n: v.n, slots: kids(f, c, v).filter((k) => k.n >= 3),
       })),
     })).sort((a, b) => b.n - a.n);
   });
   const catName = (c) => c.strip(nm(c.o));
+  // one entry per shown name (several placeholder types end up with the same name): keep the biggest
+  function dedupe(entries, table) {
+    const best = new Map();
+    for (const e of entries) {
+      const k = table[e[0]].nd || table[e[0]].n;
+      if (!best.has(k) || best.get(k)[1] < e[1]) best.set(k, e);
+    }
+    return [...best.values()];
+  }
+  // equipment order as in the game's character sheet; everything else alphabetical after it
+  const ORDER = ['Head', 'Shoulder', 'Chest', 'Hands', 'Legs', 'Feet', 'Primary Weapon',
+    'Energy Shield', 'Weapon Attachment', 'Support System', 'Implant', 'Gadget', 'Tool', 'Key', 'Augment'];
+  const rank = (x) => { const i = ORDER.indexOf(x.o?.n); return i < 0 ? 999 : i; };
+  const ordered = (arr) => [...arr].sort((a, b) => rank(a) - rank(b) || nm(a.o).localeCompare(nm(b.o), app.lang));
   const byName = (arr, f) => [...arr].sort((a, b) => f(a).localeCompare(f(b), app.lang));
 
   const parts = $derived(app.route.parts);
@@ -78,7 +93,7 @@
                                   <a href="#/items?fam={f.id}&cat={c.id}" onclick={() => (menu = null)}>{catName(c)}{#if c.slots.length > 1}<span class="arr">▸</span>{/if}</a>
                                   {#if c.slots.length > 1}
                                     <div class="subm">
-                                      {#each byName(c.slots, (x) => nm(x.o)) as sl}<a href="#/items?{sl.q}" onclick={() => (menu = null)}>{nm(sl.o)}</a>{/each}
+                                      {#each ordered(c.slots) as sl}<a href="#/items?{sl.q}" onclick={() => (menu = null)}>{nm(sl.o)}</a>{/each}
                                     </div>
                                   {/if}
                                 </div>
@@ -86,7 +101,7 @@
                             </div>
                           {:else if one?.slots.length > 1}
                             <div class="subm">
-                              {#each byName(one.slots, (x) => nm(x.o)) as sl}<a href="#/items?{sl.q}" onclick={() => (menu = null)}>{nm(sl.o)}</a>{/each}
+                              {#each ordered(one.slots) as sl}<a href="#/items?{sl.q}" onclick={() => (menu = null)}>{nm(sl.o)}</a>{/each}
                             </div>
                           {/if}
                         </div>
