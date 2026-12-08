@@ -121,7 +121,9 @@
     const decalSet = new Set(meta.decal || []);
     // fx: the display's extra FX meshes (Primal Strider's crystals, glow pieces): see-through
     const fxSet = new Set(meta.fx || []);
-    const [maps, lut] = await Promise.all([Promise.all(meta.tex.map((t, i) => (t ? texture(t, decalSet.has(i)) : null))), meta.lut ? lutTexture(meta.lut.t) : null]);
+    // acut: cut out by the colour texture's own alpha (chain-link fence)
+    const acutSet = new Set(meta.acut || []);
+    const [maps, lut] = await Promise.all([Promise.all(meta.tex.map((t, i) => (t ? texture(t, decalSet.has(i) || acutSet.has(i)) : null))), meta.lut ? lutTexture(meta.lut.t) : null]);
     const nrm = meta.nrm || {};
     const cuts = await Promise.all(meta.tex.map((t, i) => (nrm[i] ? cutMask(nrm[i]) : null)));
     if (my !== token) return;
@@ -132,7 +134,7 @@
     // FX layers (lightning, glow): light added on top, black stays see-through
     const addSet = new Set(meta.add || []);
     const mats = maps.map((m, i) => addSet.has(i) && m ? new THREE.MeshBasicMaterial({ map: m, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
-      : new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide, ...(lutOn.has(i) ? { onBeforeCompile: withLut(lut) } : {}), ...(decalSet.has(i) ? decalOpts : {}), ...(fxSet.has(i) ? { transparent: true, opacity: 0.78, depthWrite: false } : {}), ...(cuts[i] ? { alphaMap: cuts[i], alphaTest: 0.5 } : {}) }
+      : new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide, ...(lutOn.has(i) ? { onBeforeCompile: withLut(lut) } : {}), ...(decalSet.has(i) ? decalOpts : {}), ...(fxSet.has(i) ? { transparent: true, opacity: 0.78, depthWrite: false } : {}), ...(cuts[i] ? { alphaMap: cuts[i], alphaTest: 0.5 } : {}), ...(acutSet.has(i) ? { alphaTest: 0.5 } : {}) }
       : { color: 0xe8f6ff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
     if (!mats.length) mats.push(new THREE.MeshStandardMaterial({ color: 0x8a8580 }));
     const idx2 = [], geo = new THREE.BufferGeometry();

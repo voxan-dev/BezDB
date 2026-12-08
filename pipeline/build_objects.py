@@ -103,7 +103,7 @@ def material_layers(data, texs):
             norms.append(nm if nm < len(texs) and texs[nm][1] == 1 else None)
         # a fx-7 material with only blank textures is a glass shell (Orbitron ball): drawn as glass
         blank = layers and all(c is not None and '\\blank' in (texs[c][2] or '').lower() for c in layers)
-        out.append(('glass' if fx == 7 and blank and kind != 2 else kind == 2 or fx in (4, 7), layers, norms))
+        out.append(('glass' if fx == 7 and blank and kind != 2 else kind == 2 or fx in (4, 7), layers, norms, fx))
     return out
 
 
@@ -385,7 +385,10 @@ def main():
                         # them (Primal Strider), never by default (pink cards on the Equivar)
                         subs = [s for s in meta['subs'] if fam(s[2] & 0xffff) != 'FX' or (s[2] & 0xffff) in mset]
                         subs = [s for s in subs if not s[2] or (s[2] & 0xffff) in mset
-                                or (not replaced and s[2] & 0x10000 and fam(s[2] & 0xffff) not in lfam)]
+                                or (not replaced and s[2] & 0x10000 and fam(s[2] & 0xffff) not in lfam
+                                    # Component_* are mount flair slots: only when listed (snow-globe
+                                    # shell on the Orbitron (Classic))
+                                    and not str(fam(s[2] & 0xffff)).startswith('Component_'))]
                         def resolve(ci):
                             if ci is None:
                                 # no colour texture of its own: a hoverboard's display colour (pieces + dye)
@@ -402,7 +405,7 @@ def main():
 
                         # split every submesh by material layer (per triangle the layer with the
                         # most vertex weight); effect materials are left out
-                        tex, vmat, vslot, nidx, osubs, decals, adds, fxmats, nrms = [], {}, {}, array('I'), [], set(), set(), set(), {}
+                        tex, vmat, vslot, nidx, osubs, decals, adds, fxmats, nrms, acut = [], {}, {}, array('I'), [], set(), set(), set(), {}, set()
 
                         def is_decal(ci):
                             if ci is None:
@@ -414,7 +417,7 @@ def main():
                             sl, mask = vslot.get((mat, k)), over['lut'][1]
                             return sl is not None and sl != 0xffff and (not mask or mask >> sl & 1)
                         for first, count, msh, _p, mat in subs:
-                            hidden, lay, nrm = layers[mat] if mat < len(layers) else (False, [], [])
+                            hidden, lay, nrm, blend = layers[mat] if mat < len(layers) else (False, [], [], 0)
                             if hidden == 'glass':
                                 lay, nrm = [None], []
                             elif hidden:
@@ -439,8 +442,12 @@ def main():
                                         decals.add(len(tex))
                                     # FX textures (Art\FX\: lightning, glow) are light, not paint: drawn
                                     # additively, black = see-through (Orbitron's shock shell)
-                                    if ci is not None and texs[ci][0] == 0xffff and '\\fx\\' in (texs[ci][2] or '').lower():
+                                    if blend == 3 or (ci is not None and texs[ci][0] == 0xffff and '\\fx\\' in (texs[ci][2] or '').lower()):
                                         adds.add(len(tex))
+                                    # material +0x14 = 2: cut out by the colour texture's alpha (chain-link
+                                    # fence shell of the Orbitron (Freelancer))
+                                    elif blend == 2:
+                                        acut.add(len(tex))
                                     tex.append(resolve(ci))
                                     # the normal map's alpha cuts out mane strands and fringes (Equivar):
                                     # the viewer looks at it and uses it where it is a cut-out mask
@@ -475,6 +482,8 @@ def main():
                                 doc['decal'] = sorted(decals)
                             if adds:
                                 doc['add'] = sorted(adds)
+                            if acut - decals:
+                                doc['acut'] = sorted(acut - decals)
                             if nrms:
                                 doc['nrm'] = {str(k): v for k, v in sorted(nrms.items())}
                             if fxmats - decals:
