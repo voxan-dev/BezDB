@@ -55,14 +55,14 @@
     });
     return { width: 1024, height: 1024, data: x.getImageData(0, 0, 1024, 1024).data };
   }
-  function texture(name) {
-    const key = JSON.stringify(name);
+  function texture(name, keepAlpha = false) {
+    const key = JSON.stringify(name) + (keepAlpha ? '+a' : '');
     if (!texCache.has(key)) {
       // hoverboard pieces ({p, r}) are put together here
       const pieces = typeof name === 'object';
       texCache.set(key, (pieces ? atlas(name) : fetch(`objects/tex/${name}.tex`).then((r) => r.arrayBuffer()).then(decodeTex)).then((t) => {
         const px = new Uint8ClampedArray(t.data);
-        for (let i = 3; i < px.length; i += 4) px[i] = 255; // alpha holds material data, not opacity
+        if (!keepAlpha) for (let i = 3; i < px.length; i += 4) px[i] = 255; // alpha holds material data, not opacity (decals: opacity)
         const tx = new THREE.DataTexture(px, t.width, t.height, THREE.RGBAFormat);
         tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
         tx.generateMipmaps = true; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.anisotropy = 4;
@@ -91,11 +91,14 @@
     const all = new Uint32Array(buf, off + nv * 8, ni);
     const pos = new Float32Array(nv * 3);
     for (let i = 0; i < pos.length; i++) pos[i] = p16[i] * meta.scale;
-    const [maps, lut] = await Promise.all([Promise.all(meta.tex.map((t) => (t ? texture(t) : null))), meta.lut ? lutTexture(meta.lut.t) : null]);
+    const decalSet = new Set(meta.decal || []);
+    const [maps, lut] = await Promise.all([Promise.all(meta.tex.map((t, i) => (t ? texture(t, decalSet.has(i)) : null))), meta.lut ? lutTexture(meta.lut.t) : null]);
     if (my !== token) return;
     const lutOn = new Set(lut ? meta.lut.m : []);
     // a material without a colour texture is mostly glass or a shield (Orbitron ball): drawn see-through
-    const mats = maps.map((m, i) => new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide, onBeforeCompile: lutOn.has(i) ? withLut(lut) : desat }
+    // decal layers: drawn over the base with their alpha, pulled forward against z-fighting
+    const decalOpts = { transparent: true, alphaTest: 0.03, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 };
+    const mats = maps.map((m, i) => new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide, onBeforeCompile: lutOn.has(i) ? withLut(lut) : desat, ...(decalSet.has(i) ? decalOpts : {}) }
       : { color: 0xbfe9ff, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
     if (!mats.length) mats.push(new THREE.MeshStandardMaterial({ color: 0x8a8580 }));
     const idx2 = [], geo = new THREE.BufferGeometry();
@@ -106,7 +109,7 @@
       const first = idx2.length;
       for (let k = start; k + 2 < start + count; k += 3) {
         const a = all[k], b = all[k + 1], c = all[k + 2];
-        const key = [a, b, c].sort((x, y) => x - y).join(',');
+        const key = mat + ':' + [a, b, c].sort((x, y) => x - y).join(',');
         if (seen.has(key)) continue;
         seen.add(key);
         idx2.push(a, b, c);

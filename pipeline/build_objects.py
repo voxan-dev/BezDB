@@ -375,7 +375,13 @@ def main():
 
                         # split every submesh by material layer (per triangle the layer with the
                         # most vertex weight); effect materials are left out
-                        tex, vmat, vslot, nidx, osubs = [], {}, {}, array('I'), []
+                        tex, vmat, vslot, nidx, osubs, decals = [], {}, {}, array('I'), [], set()
+
+                        def is_decal(ci):
+                            if ci is None:
+                                return False
+                            slot, _, p = texs[ci]
+                            return 'decal' in (over.get(slot) or p or '').lower()
 
                         def lut_on(mat, k):
                             sl, mask = vslot.get((mat, k)), over['lut'][1]
@@ -393,11 +399,17 @@ def main():
                                     groups.setdefault(max(range(len(lay)), key=sc.__getitem__), []).extend(tri)
                             else:
                                 groups[0] = idx[first:first + count]
+                            # decal layers (path with "decal": real alpha) lie over the base layer
+                            # instead of replacing it: their triangles also go to layer 0
+                            for k in [k for k in groups if k and is_decal(lay[k])]:
+                                groups.setdefault(0, []).extend(groups[k])
                             for k, tris in sorted(groups.items()):
                                 if (mat, k) not in vmat:
                                     ci = lay[k] if lay[k] is not None else next((c for c in lay if c is not None), None)
                                     vmat[(mat, k)] = len(tex)
                                     vslot[(mat, k)] = texs[ci][0] if ci is not None else None
+                                    if k and is_decal(lay[k]):
+                                        decals.add(len(tex))
                                     tex.append(resolve(ci))
                                 osubs.append([len(nidx), len(tris), vmat[(mat, k)]])
                                 nidx.extend(tris)
@@ -406,6 +418,8 @@ def main():
                         if osubs:
                             write_geo(os.path.join(out, 'geo', key + '.bin'), pos, uv, nidx)
                             doc = {'nv': meta['nv'], 'ni': len(nidx), 'scale': meta['scale'], 'subs': osubs, 'tex': tex}
+                            if decals:
+                                doc['decal'] = sorted(decals)
                             if lut_file:
                                 doc['lut'] = {'t': lut_file, 'm': sorted({vmat[mk] for mk in vmat if lut_on(mk[0], mk[1])})}
                             with open(os.path.join(out, 'm', key + '.json'), 'w') as fh:
