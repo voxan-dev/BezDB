@@ -9,6 +9,7 @@
   import RefTable from './RefTable.svelte';
   import Coords from './Coords.svelte';
   import SaveStar from './SaveStar.svelte';
+  import CompareModal from './CompareModal.svelte';
   import ItemTooltip from './ItemTooltip.svelte';
 
   let { type, id } = $props();
@@ -164,6 +165,7 @@
     },
   };
   const typeNote = $derived(type === 'items' && d && lookups ? TYPE_NOTES[lookups.item_types?.[d.item_type_id]?.n] : null);
+  let cmpOpen = $state(false);
   const hasLeft = $derived(type === 'items' || hasModel || !!lead);
   const leadEntry = $derived(texts.find(([l]) => !l));
   const lead = $derived(leadEntry?.[1]);
@@ -201,7 +203,9 @@
             {#if otherName}<span class="alt">{otherName}</span>{/if}
           </p>
           {#if type === 'items'}
-            <p class="act"><SaveStar item={d} label />{#if app.saved.length > 1}<a href="#/compare">{tx('Merkliste vergleichen', 'Compare watch list', 'Comparer la liste')} ({app.saved.length})</a>{/if}</p>
+            <p class="act"><SaveStar item={d} label />
+              <button class="cmp" onclick={() => (cmpOpen = true)}>{tx('Vergleichen', 'Compare', 'Comparer')}{#if app.saved.filter((x) => String(x.id) !== String(d.id)).length} ({app.saved.filter((x) => String(x.id) !== String(d.id)).length}){/if}</button></p>
+            {#if cmpOpen}<CompareModal {id} onclose={() => (cmpOpen = false)} />{/if}
           {/if}
         </div>
       </div>
@@ -329,6 +333,8 @@
   .raw dl { margin-top: .8rem; font-size: .8rem; font-family: var(--mono); grid-template-columns: auto 1fr; gap: .2rem 1rem; }
   .raw dd { text-align: left; }
   .more { font-size: .82rem; margin: .6rem 0 0; }
+  .cmp { background: none; border: 1px solid var(--line); color: var(--text-2); font: inherit; font-size: .88rem; padding: .3rem .65rem; border-radius: var(--r); cursor: pointer; }
+  .cmp:hover { color: var(--text); border-color: var(--text-2); }
   .act { display: flex; align-items: center; gap: 1rem; margin: .6rem 0 0; font-size: .88rem; }
   .note { margin: .7rem 0 0; font-size: .82rem; color: var(--muted); line-height: 1.5; border-left: 2px solid var(--brand); padding-left: .6rem; }
   .loading { padding: 4rem 0; color: var(--muted); }
