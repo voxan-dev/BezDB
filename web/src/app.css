@@ -1,22 +1,25 @@
 :root {
-  --bg: #0e0f11;
-  --surface-1: #16171a;
-  --surface-2: #1d1f23;
-  --surface-3: #26292e;
-  --line: #2b2e34;
-  --line-soft: #202227;
-  --text: #ededee;
-  --text-2: #bcbfc5;
-  --muted: #868a93;
-  --accent: #2fd3c6;
-  --accent-soft: rgba(47, 211, 198, .12);
-  --warm: #f0b252;
+  /* warm charcoal, colour only where it means something: quality, faction, links */
+  --bg: #121110;
+  --surface-1: #181716;
+  --surface-2: #1f1e1c;
+  --surface-3: #2a2826;
+  --line: #34312d;
+  --line-soft: #24221f;
+  --text: #ebe7de;
+  --text-2: #c2bdb2;
+  --muted: #8d877c;
+  --accent: #6ec3e6;          /* holo blue from the game UI, used for links */
+  --accent-soft: rgba(110, 195, 230, .14);
+  --brand: #f6c234;           /* WildStar yellow: logo and the active marker only */
+  --warm: #e0a24a;
   --violet: #a48cff;
-  --q1: #9aa0a8; --q2: #e9ecf1; --q3: #5fd068; --q4: #4aa8ff; --q5: #b77cff; --q6: #ffa040; --q7: #ff5fa8;
-  --shadow: 0 16px 40px -12px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .35);
-  --r: 4px;
-  --maxw: 1360px;
-  --head: "Bahnschrift", "DIN Alternate", "Barlow Semi Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  --dom: #e05a4f; --exile: #4f8fe0;
+  --q1: #9aa0a8; --q2: #ece9e3; --q3: #6fd36a; --q4: #4fa6f0; --q5: #b57cff; --q6: #ffa040; --q7: #ff6aae;
+  --shadow: 0 10px 30px -10px rgba(0, 0, 0, .8);
+  --r: 2px;
+  --maxw: 1320px;
+  --head: "WS Header", "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: dark;
 }
@@ -24,13 +27,14 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
-  font: 15px/1.5 Inter, "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font: 14px/1.45 "Segoe UI", "Noto Sans", system-ui, -apple-system, Roboto, sans-serif;
 }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .page { max-width: var(--maxw); margin: 0 auto; padding: 0 1.25rem; }
-.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r); padding: 1rem 1.15rem; }
-h1, h2, h3 { font-family: var(--head); }
+/* sections are separated by a rule, not boxed */
+.card { padding: .2rem 0 0; }
+h1, h2, h3 { font-family: var(--head); font-weight: 600; letter-spacing: .01em; }
 .muted { color: var(--muted); }
 input, select { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--r); padding: .5rem .7rem; font: inherit; font-size: .9rem; outline: none; }
 input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -38,10 +42,14 @@ button { font: inherit; }
 .ghost, .pager button, .btn { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--line); border-radius: var(--r); padding: .5rem .85rem; cursor: pointer; }
 .ghost:hover, .pager button:hover:not(:disabled), .btn:hover { color: var(--text); border-color: var(--accent); }
 .pager button:disabled { opacity: .35; cursor: default; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #05221e; font-weight: 600; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #1a1405; font-weight: 600; }
 .q1 { color: var(--q1); } .q2 { color: var(--q2); } .q3 { color: var(--q3); } .q4 { color: var(--q4); }
 .q5 { color: var(--q5); } .q6 { color: var(--q6); } .q7 { color: var(--q7); }
 a.q1, a.q2, a.q3, a.q4, a.q5, a.q6, a.q7 { text-decoration-color: currentColor; }
-::selection { background: rgba(34, 211, 197, .3); }
+::selection { background: rgba(246, 194, 52, .3); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: var(--r); border: 2px solid var(--bg); }
+
+/* section heading used on detail and list pages: game font, rule underneath */
+.sec-h { font-family: var(--head); font-size: 1.2rem; font-weight: 600; color: var(--text); margin: 0 0 .5rem; padding-bottom: .3rem; border-bottom: 1px solid var(--line); }
+.sec-h .n { font-family: system-ui, sans-serif; font-size: .8rem; color: var(--muted); margin-left: .4rem; font-weight: 400; }

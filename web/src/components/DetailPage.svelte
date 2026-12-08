@@ -1,6 +1,6 @@
 <script>
   import { detail, meta } from '../lib/data.js';
-  import { app, nm, altName } from '../lib/state.svelte.js';
+  import { app, nm, altName, remember } from '../lib/state.svelte.js';
   import { t, L, num, tx } from '../lib/i18n.js';
   import { TYPES, QUALITY, FACTION, RANK, ELITE, SCHOOL, CLASS_ID } from '../lib/types.js';
   import Icon from './Icon.svelte';
@@ -16,7 +16,7 @@
   let lookups = $state({});
   let extra = $state(null);
 
-  Promise.all([detail(type, id), meta()]).then(([x, m]) => { d = x; lookups = m.lookups; });
+  Promise.all([detail(type, id), meta()]).then(([x, m]) => { d = x; lookups = m.lookups; if (x) remember(type, id, x); });
   if (T.extra === 'contractRewards') fetch('data/contracts/rewards.json').then((r) => r.json()).then((x) => (extra = x));
 
   const BIND = { 1: { de: 'Beim Aufheben gebunden', en: 'Bind on pickup', fr: 'Lié quand ramassé' }, 2: { de: 'Beim Ausrüsten gebunden', en: 'Bind on equip', fr: 'Lié quand équipé' } };
@@ -154,6 +154,7 @@
   const otherName = $derived(altName(d));
   const asideShow = $derived(d && ((d.attrs?.length && type !== 'items') || d.coords?.length));
   const hasModel = ['mounts', 'pets', 'decor', 'items'].includes(type);
+  const hasLeft = $derived(type === 'items' || hasModel || !!lead);
   const leadEntry = $derived(texts.find(([l]) => !l));
   const lead = $derived(leadEntry?.[1]);
   const flv = $derived(d ? strip((app.lang === 'de' && d.fd) || (app.lang === 'fr' && d.ff) || d.flavor || '') : '');
@@ -177,7 +178,7 @@
 {:else if d === null}
   <div class="page"><p>{t('notFound')}</p></div>
 {:else}
-  <section class="hero" class:withmodel={facts.length} style="--qc: {d.quality ? `var(--q${d.quality})` : 'var(--accent)'}">
+  <section class="hero" class:withmodel={facts.length && hasLeft} style="--qc: {d.quality ? `var(--q${d.quality})` : 'var(--text)'}">
     <nav class="crumbs"><a href="#/">Datacube</a><span>/</span><a href="#/{type}">{L(T)}</a></nav>
     <div class="hero-top">
         <div class="band">
@@ -193,7 +194,7 @@
       </div>
     </div>
     <div class="hero-in">
-      <div class="hl">
+      {#if hasLeft}<div class="hl">
         {#if type === 'items'}<ItemTooltip {d} {lookups} />
         {:else if lead}<p class="lead">{lead}</p>{/if}
         {#if false}
@@ -202,14 +203,14 @@
           </div>
         {/if}
         {#if hasModel}{#await import('./ModelView.svelte') then M}<M.default kind={type} {id} bare />{/await}{/if}
-      </div>
+      </div>{/if}
       {#if facts.length}
         <div class="hr">
           {#if facts.length}
-            <section class="card facts">
+            <section class="card facts" class:wide={!hasLeft}>
               <h2>{t('facts')}</h2>
               <dl>
-                {#each facts as [label, v]}<dt>{L(label)}</dt><dd>{@render val(v)}</dd>{/each}
+                {#each facts as [label, v]}<div class="fr"><dt>{L(label)}</dt><dd>{@render val(v)}</dd></div>{/each}
               </dl>
             </section>
           {/if}
@@ -274,48 +275,45 @@
 {/if}
 
 <style>
-  .hero { background: linear-gradient(180deg, color-mix(in srgb, var(--qc) 15%, #0a0b0d) 0%, #0b0c0e 70%, var(--bg)); border-bottom: 1px solid var(--line); }
-  .hero-in { max-width: var(--maxw); margin: 0 auto; padding: 0 1.25rem 1.6rem; display: grid; gap: 1.5rem; align-items: start; }
-  .withmodel .hero-in { grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); }
+  .hero { border-bottom: 1px solid var(--line); }
+  .hero-in { max-width: var(--maxw); margin: 0 auto; padding: 0 1.25rem 1.6rem; display: grid; gap: 2rem; align-items: start; }
+  .withmodel .hero-in { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); }
   .hl { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: flex-start; min-width: 0; }
   .hl > :global(*) { min-width: 0; }
   .hl > .lead { flex-basis: 100%; }
   .hl > :global(.mv) { flex: 1 1 360px; }
-  .hr { display: grid; gap: 1rem; align-content: start; }
-  .hr .facts { background: rgba(10, 11, 13, .75); }
-  .hr { min-width: 0; }
-  .hero-top { max-width: var(--maxw); margin: 0 auto; padding: 0 1.25rem 1rem; }
-  .crumbs { max-width: var(--maxw); margin: 0 auto; display: flex; gap: .5rem; padding: .7rem 1.25rem .7rem; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .hr { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+  .hero-top { max-width: var(--maxw); margin: 0 auto; padding: 0 1.25rem 1.2rem; }
+  .crumbs { max-width: var(--maxw); margin: 0 auto; display: flex; gap: .45rem; padding: .9rem 1.25rem .6rem; font-size: .82rem; color: var(--muted); }
   .crumbs a { color: var(--text-2); }
-  .band { display: flex; align-items: center; gap: 1rem; padding: .75rem 1rem; border-left: 4px solid var(--qc);
-    background: linear-gradient(90deg, color-mix(in srgb, var(--qc) 38%, #121316), color-mix(in srgb, var(--qc) 8%, #121316) 75%, transparent); }
+  .band { display: flex; align-items: center; gap: 1rem; }
   .title { min-width: 0; }
-  h1 { margin: 0; font-size: clamp(1.5rem, 3.2vw, 2.4rem); line-height: 1.08; text-transform: uppercase; letter-spacing: .04em; font-weight: 700; color: #fff; overflow-wrap: anywhere; }
-  .sub { display: flex; flex-wrap: wrap; gap: .4rem .9rem; margin: .35rem 0 0; font-size: .85rem; color: color-mix(in srgb, #fff 70%, var(--qc)); text-transform: uppercase; letter-spacing: .08em; }
-  .sub .alt { text-transform: none; letter-spacing: 0; color: var(--text-2); }
-  .lead { margin: 1rem 0 0; color: var(--text-2); font-style: italic; line-height: 1.6; white-space: pre-line; max-width: 62ch; }
-  .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.1rem; }
-  .kv { display: grid; gap: .1rem; padding: .45rem .8rem; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: var(--r); min-width: 110px; }
-  .kv span { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
-  .kv b { font-weight: 600; font-size: .95rem; }
+  h1 { margin: 0; font-size: clamp(1.7rem, 3.4vw, 2.6rem); line-height: 1.05; color: var(--qc); overflow-wrap: anywhere; }
+  .sub { display: flex; flex-wrap: wrap; gap: .3rem .5rem; margin: .3rem 0 0; font-size: .88rem; color: var(--text-2); }
+  .sub > span + span::before { content: '·'; margin-right: .5rem; color: var(--muted); }
+  .sub .alt { color: var(--muted); }
+  .lead { margin: 0; color: var(--text-2); font-style: italic; line-height: 1.6; white-space: pre-line; max-width: 62ch; }
+  .chips { display: none; }
   .shots { display: flex; gap: .8rem; overflow-x: auto; margin: 1.4rem 0 0; }
-  .layout { display: grid; grid-template-columns: minmax(270px, 350px) 1fr; gap: 1.1rem; align-items: start; margin-top: 1.4rem; }
+  .layout { display: grid; grid-template-columns: minmax(260px, 330px) 1fr; gap: 2.4rem; align-items: start; margin-top: 1.6rem; }
   .layout.single { grid-template-columns: 1fr; }
-  aside, .content { display: grid; gap: 1.1rem; min-width: 0; }
-  h2 { font-size: .85rem; text-transform: uppercase; letter-spacing: .12em; color: var(--text); margin: -1rem -1.15rem .9rem; padding: .6rem 1.15rem; font-weight: 700;
-    border-bottom: 1px solid var(--line); background: var(--surface-2); }
-  h2 .n { color: var(--muted); margin-left: .35rem; letter-spacing: 0; font-weight: 500; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: .45rem 1rem; margin: 0; font-size: .9rem; }
+  aside, .content { display: grid; gap: 1.8rem; min-width: 0; }
+  h2 { font-size: 1.2rem; color: var(--text); margin: 0 0 .45rem; padding-bottom: .3rem; border-bottom: 1px solid var(--line); }
+  h2 .n { font-family: system-ui, sans-serif; color: var(--muted); margin-left: .35rem; font-size: .8rem; font-weight: 400; }
+  dl { display: grid; margin: 0; font-size: .88rem; column-gap: 2.4rem; }
+  .wide dl { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .fr { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; border-bottom: 1px solid var(--line-soft); }
   dt { color: var(--muted); }
-  dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
-  .stats { display: grid; grid-template-columns: auto 1fr auto; gap: .5rem .8rem; align-items: center; font-size: .88rem; }
+  dd { margin: 0; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+  .stats { display: grid; grid-template-columns: auto 1fr auto; gap: .4rem .8rem; align-items: center; font-size: .88rem; }
   .sn { color: var(--text-2); }
-  .sb { height: 8px; background: var(--surface-3); position: relative; }
-  .sb i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #d8dadf, #fff); }
+  .sb { height: 6px; background: var(--surface-3); position: relative; }
+  .sb i { position: absolute; inset: 0 auto 0 0; background: var(--text-2); }
   .sv { font-variant-numeric: tabular-nums; text-align: right; font-weight: 600; }
-  .text p { white-space: pre-line; margin: 0; line-height: 1.6; color: var(--text-2); }
+  .text p { white-space: pre-line; margin: 0; line-height: 1.6; color: var(--text-2); max-width: 75ch; }
   .raw summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
-  .raw dl { margin-top: .8rem; font-size: .8rem; font-family: var(--mono); }
+  .raw dl { margin-top: .8rem; font-size: .8rem; font-family: var(--mono); grid-template-columns: auto 1fr; gap: .2rem 1rem; }
+  .raw dd { text-align: left; }
   .more { font-size: .82rem; margin: .6rem 0 0; }
   .loading { padding: 4rem 0; color: var(--muted); }
   @media (max-width: 900px) { .layout, .withmodel .hero-in { grid-template-columns: 1fr; } }

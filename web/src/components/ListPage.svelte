@@ -207,7 +207,7 @@
                 {#if c.kind === 'name'}
                   <td class="name">
                     <a href="#/{type}/{r.id}" class={r.q ? 'q' + r.q : ''}>
-                      {#if T.icon}<Icon name={r.i} size={30} q={r.q} />{/if}
+                      {#if T.icon}<Icon name={r.i} size={24} q={r.q} />{/if}
                       <span>{nm(r)}{#if altName(r)}<small>{altName(r)}</small>{/if}</span>
                     </a>
                   </td>
@@ -241,39 +241,39 @@
 </div>
 
 <style>
-  .head { display: flex; align-items: baseline; gap: 1rem; margin: 1rem 0 .7rem; }
-  h1 { margin: 0; font-size: 2rem; letter-spacing: .05em; text-transform: uppercase; font-weight: 700; }
+  .head { display: flex; align-items: baseline; gap: .8rem; margin: 1.4rem 0 .6rem; }
+  h1 { margin: 0; font-size: 2.2rem; line-height: 1; }
   .total { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .filters { display: flex; flex-wrap: wrap; gap: .8rem 1rem; align-items: flex-end; padding: 1rem; margin-bottom: 1rem; }
+  .filters { display: flex; flex-wrap: wrap; gap: .7rem 1rem; align-items: flex-end; padding: .7rem 0 .9rem; margin-bottom: .4rem; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
   .text { flex: 1 1 260px; }
   .f { display: grid; gap: .3rem; font-size: .78rem; color: var(--muted); }
   .f select { min-width: 150px; max-width: 230px; }
   .pair { display: flex; gap: .35rem; } .pair input { width: 72px; }
   .qual { display: flex; flex-wrap: wrap; gap: .35rem; flex-basis: 100%; }
-  .chip { border: 1px solid var(--line); background: var(--surface-2); padding: .3rem .7rem; border-radius: 999px; font: inherit; font-size: .82rem; cursor: pointer; opacity: .65; }
+  .chip { border: 1px solid var(--line); background: var(--surface-2); padding: .2rem .6rem; border-radius: var(--r); font: inherit; font-size: .82rem; cursor: pointer; opacity: .65; }
   .chip.on { opacity: 1; border-color: currentColor; background: color-mix(in srgb, currentColor 14%, var(--surface-2)); }
   .q1.chip { color: var(--q1); } .q2.chip { color: var(--q2); } .q3.chip { color: var(--q3); } .q4.chip { color: var(--q4); }
   .q5.chip { color: var(--q5); } .q6.chip { color: var(--q6); } .q7.chip { color: var(--q7); }
   .actions { margin-left: auto; display: flex; gap: .5rem; }
   .table { overflow-x: auto; padding: 0; }
   table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font-size: .74rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; background: var(--surface-2); border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th button { background: none; border: 0; color: inherit; font: inherit; padding: .75rem .9rem; cursor: pointer; width: 100%; text-align: inherit; }
+  th { text-align: left; font-family: var(--head); font-size: .95rem; color: var(--text-2); font-weight: 600; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th button { background: none; border: 0; color: inherit; font: inherit; padding: .45rem .6rem; cursor: pointer; width: 100%; text-align: inherit; }
   th.sorted { color: var(--text); }
-  .arr { margin-left: .3rem; font-size: .7em; color: var(--accent); }
-  td { padding: .45rem .9rem; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  .arr { margin-left: .3rem; font-size: .7em; color: var(--brand); }
+  td { padding: .22rem .6rem; border-bottom: 1px solid var(--line-soft); vertical-align: middle; font-size: .9rem; }
   tr:hover td { background: var(--surface-2); }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   th.num button { text-align: right; }
-  td.name a { display: flex; align-items: center; gap: .7rem; }
-  td.name small { display: block; color: var(--muted); font-size: .78rem; }
+  td.name a { display: flex; align-items: center; gap: .55rem; }
+  td.name small { color: var(--muted); font-size: .78rem; margin-left: .5rem; }
   .tags { display: flex; flex-wrap: wrap; gap: .25rem; }
-  .tag { font-size: .72rem; padding: .1rem .45rem; border-radius: 6px; background: var(--surface-3); color: var(--text-2); white-space: nowrap; }
+  .tag { font-size: .72rem; padding: .05rem .4rem; border-radius: var(--r); background: var(--surface-3); color: var(--text-2); white-space: nowrap; }
   .empty { padding: 1.2rem; color: var(--muted); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .8rem; }
   .gcard { display: flex; flex-direction: column; align-items: center; gap: .5rem; text-align: center; padding: 1.1rem .8rem; border-radius: var(--r);
     background: var(--surface-1); border: 1px solid var(--line); color: var(--text); transition: border-color .15s, transform .15s; }
-  .gcard:hover { text-decoration: none; border-color: var(--warm); background: var(--surface-2); }
+  .gcard:hover { text-decoration: none; border-color: var(--text-2); background: var(--surface-2); }
   .gname { font-weight: 600; line-height: 1.25; }
   .gmeta { font-size: .8rem; color: var(--muted); }
   .pager { display: flex; justify-content: center; align-items: center; gap: .4rem; margin: 1.2rem 0; font-variant-numeric: tabular-nums; }

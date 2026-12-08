@@ -136,16 +136,16 @@
 </footer>
 
 <style>
-  .top { position: sticky; top: 0; z-index: 40; background: #08090a; border-bottom: 1px solid var(--line); box-shadow: 0 1px 0 rgba(0,0,0,.6); }
+  .top { position: sticky; top: 0; z-index: 40; background: #0c0b0a; border-bottom: 1px solid var(--line); box-shadow: 0 1px 0 rgba(0,0,0,.6); }
   .bar { max-width: var(--maxw); margin: 0 auto; display: flex; align-items: center; gap: 1.4rem; padding: .45rem 1.25rem; min-height: 56px; }
-  .logo { display: flex; align-items: center; gap: .55rem; color: var(--text); font-family: var(--head); font-weight: 700; font-size: 1.25rem; letter-spacing: .06em; text-transform: uppercase; }
+  .logo { display: flex; align-items: center; gap: .5rem; color: var(--brand); font-family: var(--head); font-weight: 600; font-size: 1.45rem; }
   .logo:hover { text-decoration: none; }
-  .logo svg { width: 28px; height: 28px; } .logo path { fill: var(--accent); } .logo .in { fill: var(--bg); }
-  .logo b { color: var(--accent); font-weight: 800; }
+  .logo svg { width: 24px; height: 24px; } .logo path { fill: var(--brand); } .logo .in { fill: #0c0b0a; }
+  .logo b { font-weight: inherit; }
   .nav { display: flex; gap: .2rem; }
   .nav-item { position: relative; }
-  .nav button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--text-2); font: inherit; font-family: var(--head); font-size: .9rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; padding: .9rem .8rem calc(.9rem - 2px); cursor: pointer; }
-  .nav button:hover, .nav button.on { color: var(--text); border-bottom-color: var(--accent); }
+  .nav button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--text-2); font: inherit; font-family: var(--head); font-size: 1.08rem; font-weight: 600; padding: .85rem .7rem calc(.85rem - 2px); cursor: pointer; }
+  .nav button:hover, .nav button.on { color: var(--text); border-bottom-color: var(--brand); }
   .car { font-size: .7em; margin-left: .35rem; opacity: .6; }
   .menu { position: absolute; top: calc(100% + 1px); left: 0; min-width: 220px; background: var(--surface-1); border: 1px solid var(--line);
     border-radius: var(--r); padding: .4rem; box-shadow: var(--shadow); display: grid; z-index: 60; }
@@ -159,7 +159,7 @@
     background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r); padding: .4rem; box-shadow: var(--shadow); z-index: 70; }
   .fly:hover > .subm, .fly:focus-within > .subm { display: grid; align-content: start; }
   .fly:hover > a { background: var(--surface-3); color: var(--text); }
-  .sh { font-family: var(--head); font-weight: 700; text-transform: uppercase; letter-spacing: .1em; font-size: .78rem; color: var(--muted); padding: .35rem .7rem .3rem; }
+  .sh { font-family: var(--head); font-weight: 600; font-size: .95rem; color: var(--muted); padding: .35rem .7rem .3rem; }
   .menu .subm a { padding: .45rem .7rem; border-radius: 3px; color: var(--text-2); white-space: nowrap; }
   .menu .subm a:hover { background: var(--surface-3); color: var(--text); text-decoration: none; }
   .grow { flex: 1; }
@@ -167,7 +167,7 @@
   .lang button { background: none; border: 0; color: var(--muted); font: inherit; font-size: .8rem; font-weight: 600; padding: .3rem .55rem; border-radius: 3px; cursor: pointer; }
   .lang button.on { background: var(--surface-3); color: var(--text); }
   main { min-height: calc(100vh - 200px); }
-  .foot { margin-top: 4rem; padding: 2rem max(1.25rem, calc((100% - var(--maxw)) / 2 + 1.25rem)) 3rem; background: #08090a; border-top: 1px solid var(--line); font-size: .85rem; color: var(--text-2); }
+  .foot { margin-top: 4rem; padding: 2rem max(1.25rem, calc((100% - var(--maxw)) / 2 + 1.25rem)) 3rem; background: #0c0b0a; border-top: 1px solid var(--line); font-size: .82rem; color: var(--text-2); }
   .foot p { margin: .3rem 0; }
   @media (max-width: 860px) { .nav { display: none; } .bar { gap: .7rem; } }
 </style>

@@ -42,3 +42,16 @@ export function altName(o) {
   const alt = app.lang === 'en' ? o.nd : o.n;
   return alt && alt !== main ? alt : null;
 }
+
+/** Recently opened detail pages, newest first (kept in this browser only). */
+const RECENT_KEY = 'bezdb.recent';
+export function remember(type, id, o) {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter((r) => !(r.t === type && String(r.id) === String(id)));
+    list.unshift({ t: type, id, n: o.n, nd: o.nd, nf: o.nf, i: o.i, q: o.quality });
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 12)));
+  } catch { /* storage full or blocked: nothing to remember */ }
+}
+export function recent() {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; }
+}

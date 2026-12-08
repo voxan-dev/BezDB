@@ -15,7 +15,7 @@
   <ul class="plain">
     {#each items as x}
       <li>
-        {#if x.s}<Ref r={x.s} />{:else if x.money != null}<Money v={x.money} />{:else}{nm(x) || x.text || JSON.stringify(x)}{/if}
+        {#if x.s}<Ref r={x.s} />{:else if x.money != null}<Money v={x.money} />{:else}{String(nm(x) || x.text || JSON.stringify(x)).replace(/<[^>]+>/g, '')}{/if}
         {#if x.k}<span class="muted">· {L(EFFECT[x.k])}</span>{/if}
         {#if x.a}<span class="muted">× {num(x.a)}</span>{/if}
       </li>
@@ -44,12 +44,12 @@
 
 <style>
   table { width: 100%; border-collapse: collapse; }
-  td { padding: .35rem .4rem; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  td { padding: .25rem .4rem; font-size: .9rem; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
   tr:last-child td { border-bottom: 0; }
   .r { max-width: 0; width: 60%; }
   .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .sm { font-size: .85rem; }
   .bar { width: 22%; min-width: 60px; }
-  .bar span { display: block; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 40%, transparent)); }
+  .bar span { display: block; height: 6px; border-radius: 0; background: var(--text-2); opacity: .55; }
   .plain { margin: 0; padding-left: 1.1rem; display: grid; gap: .45rem; line-height: 1.45; }
 </style>

@@ -1,73 +1,96 @@
 <script>
   import Search from './Search.svelte';
+  import Icon from './Icon.svelte';
   import { meta } from '../lib/data.js';
-  import { t, L, num, tx } from '../lib/i18n.js';
-  import { TYPES, GROUPS, TOOLS } from '../lib/types.js';
-  import { app } from '../lib/state.svelte.js';
+  import { L, num, tx } from '../lib/i18n.js';
+  import { TYPES, GROUPS, TOOLS, HOME_LINKS } from '../lib/types.js';
+  import { nm, recent } from '../lib/state.svelte.js';
 
   let counts = $state({});
-  meta().then((m) => { counts = Object.fromEntries(Object.entries(m.types).map(([k, v]) => [k, v.count])); });
-
-  const GLYPH = {
-    items: 'M4 7h16v12H4zM8 7V5h8v2', creatures: 'M12 3c4 0 7 3 7 7 0 5-3 9-7 11-4-2-7-6-7-11 0-4 3-7 7-7z', quests: 'M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4',
-    contracts: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5', challenges: 'M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z', events: 'M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
-    episodes: 'M4 19 10 5l4 9 2-4 4 9z', missions: 'M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7zM12 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
-    spells: 'M13 2 4 14h7l-1 8 9-12h-7z', schematics: 'M4 4h16v16H4zM4 10h16M10 4v16', achievements: 'M7 4h10v5a5 5 0 0 1-10 0zM12 14v4M8 21h8M4 5h3M17 5h3',
-    datacubes: 'M12 2 21 7v10l-9 5-9-5V7zM12 12l9-5M12 12v10M12 12 3 7', titles: 'M4 6h16M4 12h10M4 18h13', dyes: 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z',
-    factions: 'M5 3v18M5 4h12l-3 4 3 4H5', currencies: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9h5a2 2 0 0 1 0 4h-4a2 2 0 0 0 0 4h5M12 6v12', zones: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15M15 6v15',
-    pets: 'M5 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM19 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM15 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 10c3 0 6 5 6 8 0 2-2 3-6 3s-6-1-6-3c0-3 3-8 6-8z',
-    mounts: 'M3 16h18l-3-6H9L7 6H4zM6 19a2 2 0 1 0 0-1M18 19a2 2 0 1 0 0-1', flairs: 'M12 2l2.5 6.5L21 9l-5 4.5 1.5 6.5-5.5-3.5L6.5 20 8 13.5 3 9l6.5-.5z',
-    decor: 'M4 20V10l8-6 8 6v10zM9 20v-6h6v6', enhancements: 'M3 20h18M5 20V9l7-5 7 5v11M12 9v6M9 12h6', skies: 'M6 18a4 4 0 0 1 0-8 6 6 0 0 1 11.6-1.5A4.5 4.5 0 0 1 18 18z',
-    customizer: 'M12 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM3 22c0-5 4-8 9-8s9 3 9 8',
-    allmounts: 'M3 16h18l-3-6H9L7 6H4zM6 19a2 2 0 1 0 0-1M18 19a2 2 0 1 0 0-1',
-  };
+  let families = $state([]);
+  meta().then((m) => {
+    counts = Object.fromEntries(Object.entries(m.types).map(([k, v]) => [k, v.count]));
+    const lk = m.lookups.item_families;
+    families = Object.entries(m.itemTree || {})
+      .filter(([f]) => lk[f]?.n && !/^ItemFamily-/.test(lk[f].n))
+      .map(([f, cats]) => ({ id: f, o: lk[f], n: Object.values(cats).reduce((a, c) => a + c.n, 0) }))
+      .sort((a, b) => b.n - a.n);
+  });
+  const total = $derived(Object.values(counts).reduce((a, b) => a + b, 0));
   const entries = (g) => [...Object.entries(TYPES), ...Object.entries(TOOLS)].filter(([, v]) => v.group === g);
+  const seen = recent();
 </script>
 
-<section class="hero">
-  <h1>Data<span>cube</span></h1>
-  <p class="tag">{t('tagline')}</p>
-  <Search big />
-  <p class="hint">{tx('z. B. „Augmentors“, „Klinge“, „Datenwürfel“', 'e.g. “Augmentors”, “Blade”, “Datacube”', 'p. ex. « Augmentors », « Lame », « Datacube »')}</p>
-</section>
+<div class="page home">
+  <section class="find">
+    <h1>Datacube</h1>
+    <Search big />
+    <p class="hint">
+      {#if total}{num(total)} {tx('Einträge aus dem Spielclient und gesammelten Spielerdaten.', 'entries from the game client and player-collected data.', 'entrées issues du client du jeu et de données collectées par les joueurs.')}{/if}
+      {tx('Zum Beispiel „Augmentors“, „Klinge“ oder „Datenwürfel“.', 'For example “Augmentors”, “Blade” or “Datacube”.', 'Par exemple « Augmentors », « Lame » ou « Datacube ».')}
+    </p>
+  </section>
 
-<section class="groups">
-  {#each GROUPS as g}
-    <div class="group {g.key}">
-      <h2>{L(g)}</h2>
-      <div class="tiles">
-        {#each entries(g.key) as [k, v]}
-          <a class="tile" href="#/{k}">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={GLYPH[k] || GLYPH.items} /></svg>
-            <span class="label">{L(v)}</span>
-            {#if counts[k]}<span class="count">{num(counts[k])}</span>{/if}
-          </a>
+  <div class="cols">
+    <section class="db">
+      <h2 class="sec-h">{L(GROUPS[0])}</h2>
+      <ul class="dir two">
+        {#each entries('database') as [k, v]}
+          <li><a href="#/{k}">{L(v)}</a>{#if counts[k]}<span class="c">{num(counts[k])}</span>{/if}</li>
         {/each}
-      </div>
-    </div>
-  {/each}
-</section>
+      </ul>
+    </section>
+
+    <section>
+      <h2 class="sec-h">{tx('Gegenstände nach Art', 'Items by kind', 'Objets par genre')}</h2>
+      <ul class="dir">
+        {#each HOME_LINKS.items as l}<li><a href="#/items?{l.q}" class="hl">{L(l)}</a></li>{/each}
+        {#each families as f}
+          <li><a href="#/items?fam={f.id}">{nm(f.o)}</a><span class="c">{num(f.n)}</span></li>
+        {/each}
+      </ul>
+    </section>
+
+    <section>
+      {#each GROUPS.slice(1) as g}
+        <h2 class="sec-h">{L(g)}</h2>
+        <ul class="dir">
+          {#each entries(g.key) as [k, v]}
+            <li><a href="#/{k}">{L(v)}</a>{#if counts[k]}<span class="c">{num(counts[k])}</span>{/if}</li>
+          {/each}
+        </ul>
+      {/each}
+      <h2 class="sec-h">{tx('Zuletzt angesehen', 'Recently viewed', 'Consultés récemment')}</h2>
+      {#if seen.length}
+        <ul class="dir recent">
+          {#each seen as r}
+            <li><a href="#/{r.t}/{r.id}" class={r.q ? 'q' + r.q : ''}>{#if r.i}<Icon name={r.i} size={20} q={r.q} />{/if}<span>{nm(r)}</span></a></li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="muted small">{tx('Noch nichts. Geöffnete Seiten erscheinen hier.', 'Nothing yet. Pages you open show up here.', 'Rien pour l’instant. Les pages ouvertes apparaissent ici.')}</p>
+      {/if}
+    </section>
+  </div>
+</div>
 
 <style>
-  .hero { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 4.5rem 1.25rem 3rem; z-index: 2;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 10%, #0a0b0d), var(--bg)); border-bottom: 1px solid var(--line); margin-bottom: 2.2rem; }
-  h1 { position: relative; font-size: clamp(2.6rem, 6vw, 4.2rem); margin: 0; letter-spacing: .08em; font-weight: 700; text-transform: uppercase; }
-  h1 span { color: var(--accent); }
-  .tag { position: relative; color: var(--text-2); margin: .3rem 0 1.8rem; font-size: 1.05rem; }
-  .hint { position: relative; color: var(--muted); font-size: .85rem; margin-top: .9rem; }
-  .groups { position: relative; z-index: 1; max-width: var(--maxw); margin: 0 auto; padding: 0 1.25rem; display: grid; grid-template-columns: 2fr 1fr; gap: 2rem 2.5rem; }
-  .group.database { grid-row: span 2; }
-  h2 { font-size: .9rem; text-transform: uppercase; letter-spacing: .14em; color: var(--text); margin: 0 0 .8rem; font-weight: 700; padding-left: .7rem; border-left: 3px solid var(--accent); }
-  .housing h2 { border-color: var(--warm); } .tools h2 { border-color: var(--violet); }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px; }
-  .tile { position: relative; display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: .2rem .8rem; padding: .75rem .9rem;
-    background: var(--surface-1); border: 1px solid var(--line); color: var(--text); transition: background .12s, box-shadow .12s; }
-  .tile:hover { text-decoration: none; background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); }
-  .housing .tile:hover { box-shadow: inset 3px 0 0 var(--warm); } .tools .tile:hover { box-shadow: inset 3px 0 0 var(--violet); }
-  .tile svg { width: 32px; height: 32px; padding: 6px; background: var(--accent-soft); fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
-  .housing .tile svg { background: rgba(240, 178, 82, .12); stroke: var(--warm); }
-  .tools .tile svg { background: rgba(164, 140, 255, .14); stroke: var(--violet); }
-  .label { font-weight: 600; }
-  .count { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  @media (max-width: 860px) { .groups { grid-template-columns: 1fr; } .group.database { grid-row: auto; } }
+  .home { padding-top: 2.2rem; }
+  .find { max-width: 760px; margin-bottom: 2.6rem; }
+  h1 { font-size: 2.6rem; margin: 0 0 .7rem; line-height: 1; color: var(--brand); }
+  .hint { color: var(--muted); font-size: .85rem; margin: .6rem 0 0; }
+  .cols { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 2.4rem; align-items: start; }
+  .sec-h:not(:first-child) { margin-top: 1.8rem; }
+  .dir { list-style: none; margin: 0; padding: 0; }
+  .dir.two { columns: 2; column-gap: 2.4rem; }
+  .dir li { display: flex; justify-content: space-between; gap: 1rem; padding: .28rem 0; border-bottom: 1px solid var(--line-soft); break-inside: avoid; }
+  .dir a { color: var(--text); }
+  .dir a:hover { color: var(--accent); }
+  .dir a.hl { color: var(--brand); }
+  .c { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+  .recent a { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+  .recent a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .small { font-size: .85rem; }
+  @media (max-width: 960px) { .cols { grid-template-columns: 1fr 1fr; } .db { grid-column: 1 / -1; } }
+  @media (max-width: 600px) { .cols { grid-template-columns: 1fr; } .dir.two { columns: 1; } }
 </style>
