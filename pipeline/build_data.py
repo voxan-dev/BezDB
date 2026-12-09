@@ -9,7 +9,7 @@ Writes, per type, list.json (columns + rows for the tables) and bucketed detail 
 import argparse, json, os, re, sqlite3, sys, collections, math
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import wslang  # noqa: E402
+import wslang, wsmacro  # noqa: E402
 
 JUNK = {'created_at', 'updated_at', 'origin_create', 'origin_update', 'origin_before', 'enabled', 'slug',
         'import_version', 'addon_timestamp', 'instance_hash', 'instance_key', 'last_seen_in', 'first_seen_in'}
@@ -69,6 +69,29 @@ class Ctx:
         s.db = sqlite3.connect(a.jh)
         s.db.row_factory = sqlite3.Row
         en, de = load_texts(a.en), load_texts(a.de)
+        # Quest, achievement and mission texts name creatures and items through macros ($(creature=123)); Jabbithole
+        # stored them filled in. Fill them in for every language too, so those wordings find their translation.
+        s.mac = wsmacro.Macros(a.client_json)
+        fr0 = load_texts(a.fr) if getattr(a, 'fr', None) and os.path.exists(a.fr) else None
+        for t in (de, fr0 or {}):
+            for k, v in t.items():
+                if '?g/' in v:
+                    t[k] = wsmacro.gender(v)
+        if s.mac.ok():
+            n = 0
+            for k, v in list(en.items()):
+                if '$' in v and s.mac.resolvable(v):
+                    ev, dv = s.mac.resolve(v, en, 'en'), s.mac.resolve(de.get(k), de, 'de')
+                    if ev:
+                        en[k] = ev
+                        n += 1
+                        if dv:
+                            de[k] = dv
+                        if fr0 and fr0.get(k):
+                            fv = s.mac.resolve(fr0[k], fr0, 'fr')
+                            if fv:
+                                fr0[k] = fv
+            print('  texts with filled-in macros:', n, flush=True)
         # English text -> German text. The client has no key from a Jabbithole name to a text id,
         # so names are matched by their English wording. Where one wording has several German
         # texts, the most frequent plausible one wins (see _score).
@@ -86,8 +109,8 @@ class Ctx:
         # French (optional): keyed by the (English, German) pair of the same text id, which tells apart
         # English wordings that have several translations; plain English wording as the fallback.
         s.trf_pair, s.trf_en = {}, {}
-        if getattr(a, 'fr', None) and os.path.exists(a.fr):
-            fr = load_texts(a.fr)
+        if fr0:
+            fr = fr0
             cp, ce = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
             for k, v in en.items():
                 f = fr.get(k)

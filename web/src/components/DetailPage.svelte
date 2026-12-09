@@ -151,7 +151,7 @@
   const OVERRIDE = { creatures: { drops: { de: 'Beute', en: 'Loot', fr: 'Butin' } } };
   const sections = $derived(d ? SECTIONS.map(([k, l]) => [k, OVERRIDE[type]?.[k] || l]).filter(([k]) => Array.isArray(d[k]) && d[k].length && !(type === 'creatures' && k === 'zones')) : []);
 
-  const RAW_SKIP = new Set(['n', 'nd', 'nf', 'i', 'id', 'jid', 'fd', 'dd', 'sd', 'fmd', 'ff', 'df', 'sf', 'fmf', 'coords', 'shots', 'map', 'mapPts']);
+  const RAW_SKIP = new Set(['client_only', 'n', 'nd', 'nf', 'i', 'id', 'jid', 'fd', 'dd', 'sd', 'fmd', 'ff', 'df', 'sf', 'fmf', 'coords', 'shots', 'map', 'mapPts']);
   const raw = $derived(d ? Object.entries(d).filter(([k, v]) => !RAW_SKIP.has(k) && !k.endsWith('N') && (typeof v !== 'object' || v === null)) : []);
   const contractRewards = $derived(extra && d ? extra.filter((r) => r.ctype === d.contract_type) : []);
   const otherName = $derived(altName(d));
@@ -165,7 +165,12 @@
       fr: 'Nom d’origine du client. Les armes de toubib s’appelaient autrefois « Défibrillateurs » avant d’être renommées « Résonateurs » ; les développeurs ont oublié de renommer ce jeton.',
     },
   };
-  const typeNote = $derived(type === 'items' && d && lookups ? TYPE_NOTES[lookups.item_types?.[d.item_type_id]?.n] : null);
+  const CLIENT_NOTE = {
+    de: 'Nur aus den Spieldaten bekannt: Dieser Eintrag stammt direkt aus dem Spielclient und wurde nie von Spielern erfasst. Fundorte, Beute, Questgeber und Koordinaten fehlen deshalb; manches davon war vielleicht nie im Spiel.',
+    en: 'Known only from the game files: this entry comes straight from the game client and was never recorded by players, so locations, loot, quest givers and coordinates are missing. Some of it may never have been in the live game.',
+    fr: 'Connu uniquement par les fichiers du jeu : cette entrée provient directement du client et n’a jamais été relevée par des joueurs. Lieux, butin, donneurs de quête et coordonnées manquent donc ; certaines n’ont peut-être jamais été en jeu.',
+  };
+  const typeNote = $derived(d?.client_only ? CLIENT_NOTE : type === 'items' && d && lookups ? TYPE_NOTES[lookups.item_types?.[d.item_type_id]?.n] : null);
   let cmpOpen = $state(false);
   const hasLeft = $derived(type === 'items' || hasModel || !!lead);
   const leadEntry = $derived(texts.find(([l]) => !l));
@@ -222,9 +227,9 @@
         {/if}
         {#if hasModel}{#await import('./ModelView.svelte') then M}<M.default kind={type} {id} bare />{/await}{/if}
       </div>{/if}
-      {#if facts.length}
+      {#if facts.length || typeNote}
         <div class="hr">
-          {#if facts.length}
+          {#if facts.length || typeNote}
             <section class="card facts" class:wide={!hasLeft}>
               <h2>{t('facts')}</h2>
               <dl>

@@ -85,6 +85,8 @@ def main():
     data = os.path.join(a.out, 'data')
     shutil.rmtree(data, ignore_errors=True)
     en, de, fr = (os.path.join(w, 'lang', f) for f in ('en-US.bin', 'de-DE.bin', 'fr-FR.bin'))
+    # entries only the client knows (quests, achievements, titles ...), added to the SQLite file (repeatable)
+    run(py, os.path.join(HERE, 'client_supplement.py'), '--db', jh, '--client-json', os.path.join(w, 'DB-json'), '--en', en, '--de', de)
     run(py, os.path.join(HERE, 'build_data.py'), '--jh', jh, '--en', en, '--de', de, '--fr', fr, '--client-json', os.path.join(w, 'DB-json'), '--out', data)
     run(py, os.path.join(HERE, 'build_customizer.py'), '--client-json', os.path.join(w, 'DB-json'), '--en', en, '--de', de, '--fr', fr,
         '--out', os.path.join(data, 'customizer.json'))
