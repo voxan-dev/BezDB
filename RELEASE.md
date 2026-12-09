@@ -84,3 +84,14 @@ Jeder Push auf den Production branch baut die App neu. Daten aktualisierst du ge
   Dienste dazukommen (Analyse, Schriften von außen, Kommentare), muss sie ergänzt werden.
 - Spielinhalte gehören NCSOFT. Die Seite ist ein nicht kommerzielles Fanprojekt ohne Werbung und
   ohne Spenden, mit Fan-Hinweis im Fuß und im Impressum.
+
+## Bezgelor-Neuigkeiten auf der Startseite
+
+Die Galerie oben auf der Startseite zeigt die News von bezgelor.com/news und die Release Notes
+von bezgelor.com/community/release-notes. Beides holt die Pages Function `web/functions/api/news.js`
+(Adresse `/api/news`) aus dem öffentlichen Repo jrimmer/bezgelor auf GitHub
+(`news.ex` und `release_notes.json`) und hält das Ergebnis 30 Minuten im Cloudflare-Cache; fällt
+GitHub aus, liefert sie bis zu eine Woche die letzte gute Fassung. Cloudflare Pages baut den Ordner
+`web/functions` beim normalen Git-Deploy automatisch mit, es braucht keine Einstellung und keinen
+Schlüssel. `npm run dev` und `npm run preview` beantworten `/api/news` genauso. Die lokale
+statische Kopie (BezDB-starten.bat) hat keine Function: dort bleibt die Galerie einfach weg.
