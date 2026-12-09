@@ -9,7 +9,7 @@ Writes, per type, list.json (columns + rows for the tables) and bucketed detail 
 import argparse, json, os, re, sqlite3, sys, collections, math
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import wslang, wsmacro  # noqa: E402
+import wslang, wsmacro, spell_fx  # noqa: E402
 
 JUNK = {'created_at', 'updated_at', 'origin_create', 'origin_update', 'origin_before', 'enabled', 'slug',
         'import_version', 'addon_timestamp', 'instance_hash', 'instance_key', 'last_seen_in', 'first_seen_in'}
@@ -433,6 +433,21 @@ def main():
         return ctx.ref(t, int(i), **extra) if i else None
 
     meta = {'types': {}, 'lookups': lk}
+    # damage, heal and shield effects of each spell (Spell4Effects) and its telegraphs, by Jabbithole spell id
+    sfx = spell_fx.load(a.client_json)
+    jfx = {}
+    if sfx.ok():
+        for r in q('select id, game_id from spells where game_id is not null'):
+            f = sfx.of(int(r['game_id']))
+            if f:
+                jfx[int(r['id'])] = f
+        dump(sfx.consts(), os.path.join(a.out, 'dmg.json'))
+        print('  spells with effects:', len(jfx), flush=True)
+    # what the damage formula needs of a creature that casts a spell (Jabbithole's recorded stats)
+    cstat = {}
+    for r in q('select id, level_min, level_max, assault_power, support_power, health_max from creatures'):
+        cstat[int(r['id'])] = {'lv': clean(r['level_max']) or clean(r['level_min']), 'ap': clean(r['assault_power']),
+                               'spw': clean(r['support_power']), 'hp': clean(r['health_max'])}
 
     def rel(sql, mk, *p):
         out = collections.defaultdict(list)
@@ -501,7 +516,8 @@ def main():
     cdrops = rel('select creature_id, item_id, drop_times from item_drops order by cast(drop_times as int) desc', lambda r: IT(r[1], c=clean(r[2])))
     cvend = rel('select creature_id, item_id, main_price, main_currency_id, alt_price, alt_currency_id from vendor_items',
                 lambda r: IT(r[1], p=clean(r[2]), cu=clean(r[3]), ap=clean(r[4]), acu=clean(r[5])))
-    cspells = rel('select creature_id, spell_id from creature_spells', lambda r: REF('spells', r[1]))
+    cspells = rel('select creature_id, spell_id from creature_spells',
+                  lambda r: REF('spells', r[1], fx=(jfx.get(int(r[1])) or {}).get('e')))
     qstart = rel('select creature_id, quest_id from quest_starter_creatures', lambda r: REF('quests', r[1]))
     qfin = rel('select creature_id, quest_id from quest_finisher_creatures', lambda r: REF('quests', r[1]))
     qobj = rel('select creature_id, quest_id from quest_creatures', lambda r: REF('quests', r[1]))
@@ -625,12 +641,12 @@ def main():
                                   episodes=mep.get(int(r['id']), []), creatures=mcr.get(int(r['id']), [])[:40], coords=mco.get(int(r['id']), [])[:40],
                                   sd=ctx.de(r['summary_text'])) or onmap(d, r['real_zone_id'], d['coords']))
     # ---- spells ----
-    scr = rel('select spell_id, creature_id from creature_spells', lambda r: REF('creatures', r[1]))
+    scr = rel('select spell_id, creature_id from creature_spells', lambda r: REF('creatures', r[1], **cstat.get(int(r[1]), {})))
     sit = rel('select spell_id, item_id from item_effects', lambda r: IT(r[1]))
     generic(ctx, meta, 'spells', 'select * from spells', ['id', 'n', 'nd', 'i', 'tier', 'cls', 'cast', 'school'],
             lambda r: [ctx.icon(r['icon']), clean(r['tier']), clean(r['classid']), r['castinfo'], clean(r['school'])],
             lambda r, d: d.update(i=ctx.icon(r['icon']), creatures=scr.get(int(r['id']), [])[:60], items=sit.get(int(r['id']), [])[:40],
-                                  fd=ctx.de(r['flavor'])))
+                                  fd=ctx.de(r['flavor']), fx=jfx.get(int(r['id']))))
     # ---- schematics ----
     smat = rel('select schematic_id, item_id, amount from schematic_materials', lambda r: IT(r[1], a=clean(r[2])))
     generic(ctx, meta, 'schematics', 'select * from schematics', ['id', 'n', 'nd', 'i', 'skill', 'tier', 'q'],
