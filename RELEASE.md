@@ -87,7 +87,7 @@ Jeder Push auf den Production branch baut die App neu. Daten aktualisierst du ge
 
 ## Bezgelor-Neuigkeiten auf der Startseite
 
-Die Galerie oben auf der Startseite zeigt die News von bezgelor.com/news und die Release Notes
+Die Leiste mit Vorschaukarten oben auf der Startseite (Klick öffnet ein Popup) zeigt die News von bezgelor.com/news und die Release Notes
 von bezgelor.com/community/release-notes. Beides holt die Pages Function `web/functions/api/news.js`
 (Adresse `/api/news`) aus dem öffentlichen Repo jrimmer/bezgelor auf GitHub
 (`news.ex` und `release_notes.json`) und hält das Ergebnis 30 Minuten im Cloudflare-Cache; fällt
