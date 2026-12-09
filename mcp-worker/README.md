@@ -39,7 +39,8 @@ Jede Antwort enthält den Link zur Datacube-Seite des Eintrags.
   vorab in kleine Stücke: Die Suche lädt nur die Datei für die ersten 3–4 Buchstaben des
   längsten Suchworts (`mcp/s/kri.json` für "Kriegsschwein"), `get` nur die Datei mit 40 Einträgen,
   in der die ID steht (`mcp/d/items/<id % Anzahl>.json`). Einmal gelesene Dateien bleiben im
-  Speicher, solange Cloudflare die Worker-Instanz behält.
+  Speicher, solange Cloudflare die Worker-Instanz behält, höchstens aber 10 Minuten. Neue Daten
+  sind also spätestens 10 Minuten nach dem Hochladen sichtbar.
 * Kein Login: Die Daten sind ohnehin öffentlich, und der Worker kann nur lesen.
 
 ## Einrichten (einmalig)

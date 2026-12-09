@@ -100,16 +100,21 @@ const INSTRUCTIONS = 'Datacube (' + SITE.slice(0, -3) + ') is a WildStar databas
   'data from the Jabbithole archive and the game client), used for the private server Bezgelor. ' +
   'Start with search, then get. Always give the Datacube link of entries you mention. ' + LEGEND;
 
-// ---------- reading files from R2 (parsed files stay in memory while the Worker instance lives) ----------
+// ---------- reading files from R2 ----------
+// Parsed files stay in memory while Cloudflare keeps this Worker instance, but at most 10 minutes,
+// so a new upload (deploy\upload-data.bat) shows up without redeploying the Worker.
 
+const TTL = 10 * 60 * 1000;
 const cache = new Map();
 async function file(env, key) {
-  if (cache.has(key)) return cache.get(key);
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.t < TTL) return hit.v;
   const obj = await env.DATA.get('mcp/' + key);
-  const val = obj ? await obj.json() : null;
+  const v = obj ? await obj.json() : null;
+  cache.delete(key);
   if (cache.size > 80) cache.delete(cache.keys().next().value); // forget the oldest
-  cache.set(key, val);
-  return val;
+  cache.set(key, { v, t: Date.now() });
+  return v;
 }
 
 // same as norm() in build_mcp.py: lower case, no accents, only letters/digits
