@@ -48,7 +48,7 @@
               <td>
                 <span class:heal={isHeal(e)}>{L(KIND[e.k])}</span>{#if DTYPE[e.dt] && !isHeal(e)}<span class="muted">&nbsp;· {L(DTYPE[e.dt])}</span>{/if}
                 {#if e.df}<span class="tag" title={e.df === 'V' ? tx('nur Veteran', 'veteran only', 'vétéran uniquement') : tx('nur Normal', 'normal only', 'normal uniquement')}>{e.df}</span>{/if}
-                {#if n}<span class="muted"> · {tx('alle', 'every', 'toutes les')} {e.tk / 1000} s</span>{/if}
+                {#if e.tk}<span class="muted"> · {tx('pro Tick alle', 'per tick every', 'par tick toutes les')} {e.tk / 1000} s</span>{/if}
                 {#if e.via}<span class="muted sm" title={tx('ausgelöster Unterzauber', 'triggered sub-spell', 'sous-sort déclenché')}> · via Spell4 {e.via}</span>{/if}
               </td>
               <td class="sm muted">{coeffText(e, L)}</td>

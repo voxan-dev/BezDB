@@ -27,7 +27,7 @@
                 {@const r = value(C, e, c)}
                 {@const n = ticks(e)}
                 <span class="v">
-                  {#if r.v >= 0.5 || !r.pct.length}<b class:heal={isHeal(e)}>{fmt(r.v)}</b>{#if n}<span class="muted"> ×{n}</span>{/if}{/if}
+                  {#if r.v >= 0.5 || !r.pct.length}<b class:heal={isHeal(e)}>{fmt(r.v)}</b>{#if n}<span class="muted"> ×{n}</span>{:else if e.tk}<span class="muted">/{e.tk / 1000} s</span>{/if}{/if}
                   {#if r.pct.length}<span class="pct">{r.v >= 0.5 ? '+ ' : ''}{pctText(r)}</span>{/if}
                   <span class="muted">{isHeal(e) ? L(KIND[e.k]) : L(DTYPE[e.dt]) || L(KIND[e.k])}</span>{#if e.df}<span class="tag">{e.df}</span>{/if}
                 </span>
