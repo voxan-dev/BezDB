@@ -4,6 +4,7 @@
   import Icon from './Icon.svelte';
   import { meta, list } from '../lib/data.js';
   import ModelView from './ModelView.svelte';
+  import NewsGallery from './NewsGallery.svelte';
   import { L, num, tx } from '../lib/i18n.js';
   import { TYPES, GROUPS, TOOLS, HOME_LINKS } from '../lib/types.js';
   import { nm, recent } from '../lib/state.svelte.js';
@@ -38,6 +39,7 @@
 </script>
 
 <div class="page home">
+  <NewsGallery />
   <div class="top">
   <section class="find">
     <h1>Datacube <span class="what">{tx('Die Datenbank zu WildStar', 'The database for WildStar', 'La base de données de WildStar')}</span></h1>
