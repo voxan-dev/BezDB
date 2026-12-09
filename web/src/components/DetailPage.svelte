@@ -12,6 +12,8 @@
   import SaveStar from './SaveStar.svelte';
   import CompareModal from './CompareModal.svelte';
   import ItemTooltip from './ItemTooltip.svelte';
+  import SpellDamage from './SpellDamage.svelte';
+  import CreatureDamage from './CreatureDamage.svelte';
 
   let { type, id } = $props();
   const T = TYPES[type];
@@ -274,6 +276,8 @@
             <p>{v}</p>
           </section>
         {/each}
+        {#if type === 'spells' && d.fx}<SpellDamage fx={d.fx} casters={d.creatures || []} />{/if}
+        {#if type === 'creatures'}<CreatureDamage {d} />{/if}
         {#each sections as [k, label]}
           <section class="card">
             <h2>{L(label)} <span class="n">{num(d[k + 'N'] || d[k].length)}</span></h2>
