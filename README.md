@@ -52,6 +52,7 @@ Die einzelnen Schritte:
 | `pipeline/build_models.py` | Charaktermodelle (M3) und Hauttexturen für die 3D-Vorschau im Customizer. |
 | `pipeline/build_objects.py` | 3D-Modelle für Reittiere, Haustiere, Dekor und Items mit Objektmodell (Waffen …), direkt aus dem Archiv. |
 | `pipeline/build_tooltip.py` | Tooltip-Grafiken (Rahmen, Qualitäts-Kopf, Seltenheitsleiste) und die Überschriftenschrift aus dem Client nach `ui/`; Aufbau und Farben folgen dem Original-Addon `UI/ToolTips`. |
+| `pipeline/build_mcp.py` | Kleine Index-Dateien (`mcp/`) für den Datacube-Connector, siehe [mcp-worker/README.md](mcp-worker/README.md). |
 | `pipeline/wstex.py` | Liest WildStar-Texturen (`.tex`), auch das JPEG-artige Kompressionsformat. |
 | `pipeline/wslang.py` | Liest die Sprachdateien (`en-US.bin`, `de-DE.bin`). |
 

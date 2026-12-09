@@ -1,0 +1,12 @@
+# Cloudflare Worker for the Datacube connector (MCP server). Deploy: npx wrangler deploy
+name = "datacube-mcp"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# own address mcp.datacube.nexus (Cloudflare creates the DNS entry and certificate itself)
+routes = [{ pattern = "mcp.datacube.nexus", custom_domain = true }]
+
+# the bucket with the game data; the Worker reads only its mcp/ folder (written by pipeline/build_mcp.py)
+[[r2_buckets]]
+binding = "DATA"
+bucket_name = "datacube-data"

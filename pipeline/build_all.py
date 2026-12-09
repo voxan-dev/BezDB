@@ -97,6 +97,8 @@ def main():
     run(py, os.path.join(HERE, 'build_objects.py'), '--index', idx('ClientData'), '--unpack', unpack,
         '--client-json', os.path.join(w, 'DB-json'), '--jh', jh, '--lang', os.path.join(w, 'lang'), '--out', os.path.join(a.out, 'objects'))
     run(py, os.path.join(HERE, 'build_tooltip.py'), '--index', idx('ClientData'), '--unpack', unpack, '--out', os.path.join(a.out, 'ui'))
+    # small index files for the Datacube connector (mcp-worker/), needs objects/mountitems.json from build_objects
+    run(py, os.path.join(HERE, 'build_mcp.py'), '--site', a.out)
     print('done:', data)
 
 
