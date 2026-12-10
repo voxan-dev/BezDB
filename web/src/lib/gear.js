@@ -177,7 +177,8 @@ export function sheet(meta, props, lvl) {
         pct(['Kontrolldauer', 'CC Duration', 'Durée des contrôles'], cc, P(64)),
         pct(['Lebensraub', 'Lifesteal', 'Vol de vie'], rate(25), P(25)),
         { l: ['Fokusmenge', 'Focus Pool', 'Réserve de concentration'], v: P(5), u: '' },
-        pct(['Fokuserneuerung', 'Focus Recovery Rate', 'Régénération de concentration'], rate(6), P(6)),
+        // classes without focus (focus pool 0, e.g. Warrior) show 0 recovery in the game
+        pct(['Fokuserneuerung', 'Focus Recovery Rate', 'Régénération de concentration'], P(5) > 0 ? rate(6) : 0, P(6)),
         pct(['Fokuskostenmodifikator', 'Focus Cost Modifier', 'Modificateur de coût de concentration'], P(135)),
         pct(['Reflexionschance', 'Reflect Chance', 'Chances de renvoi'], rate(63), P(63)),
         pend(['Reflexionsschaden', 'Reflect Damage', 'Dégâts renvoyés'], 155, 62),

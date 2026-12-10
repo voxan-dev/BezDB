@@ -289,7 +289,6 @@
             </div>
             <div class="model">
               {#await preview then mod}{@const P = mod.default}<P race={b.race} gender={b.sex || 0} {labels} outfit={[b.cls, 0]} compact />{/await}
-              <small class="mnote">{tx('Rüstung im Bild: Startausrüstung der Klasse', 'Armor shown: class starter outfit', 'Armure affichée : tenue de départ')}</small>
             </div>
             {#if hover}
               <div class="tip">
@@ -307,7 +306,7 @@
                 {/each}
               </div>
             {:else}
-              <p class="muted hint">{tx('Slot anklicken zum Ausrüsten, Rechtsklick leert ihn. Kleine Kreise darunter sind Runenplätze.', 'Click a slot to equip, right-click clears it. The small circles below are rune slots.', 'Cliquez un emplacement pour équiper, clic droit pour vider.')}</p>
+              <p class="muted hint">{tx('Slot anklicken zum Ausrüsten, Rechtsklick leert ihn. Kleine Kreise darunter sind Runenplätze.', 'Click a slot to equip, right-click clears it. The small circles below are rune slots.', 'Cliquez un emplacement pour équiper, clic droit pour vider.')}<br /><small>{tx('Rüstung im Bild: Startausrüstung der Klasse', 'Armor shown: class starter outfit', 'Armure affichée : tenue de départ')}</small></p>
             {/if}
           </div>
 
@@ -434,17 +433,20 @@
   .mid { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px; min-width: 0; }
   .who { text-align: center; position: relative; z-index: 2; }
   .mid { position: relative; }
-  .model { position: absolute; inset: 0; display: grid; align-content: center; z-index: 0; }
-  .model :global(.view) { width: 100%; max-width: 420px; margin: 0 auto; }
-  .mnote { position: absolute; bottom: 2px; width: 100%; text-align: center; color: var(--muted); font-size: .7rem; }
-  .mid > .tip, .mid > .setsum, .mid > .hint { position: relative; z-index: 2; margin-top: auto; }
+  /* name on top, model in the middle, hint or rune sets below it: nothing sits on the model; the hover tooltip floats over its feet */
+  .model { position: relative; flex: 1 1 0; min-height: 0; width: 100%; display: flex; justify-content: center; }
+  .model :global(.view) { height: 100%; aspect-ratio: 3 / 4; max-width: 100%; }
+  .model :global(.compact .canvas) { height: 100%; aspect-ratio: auto; }
+  .mid > .tip { position: absolute; bottom: 8px; z-index: 2; }
+  .mid > .setsum, .mid > .hint { flex: none; margin: 0; }
+  .hint small { color: var(--muted); font-size: .7rem; }
   .cls { font-family: var(--head); font-size: 2rem; color: #e9f6f8; text-shadow: 0 2px 8px #000; }
   .tip, .setsum { width: 100%; max-width: 300px; background: rgba(3, 14, 17, .85); border: 1px solid #1f5966; border-radius: 4px; padding: .5rem .7rem; font-size: .85rem; color: #39b5d4; }
   .tn { font-family: var(--head); font-size: 1.05rem; }
   .tl { color: #31fcf6; }
   .sh { font-family: var(--head); color: #e9f6f8; margin-bottom: .2rem; }
   .sr { margin-top: .3rem; } .sb { color: #31fcf6; padding-left: .6rem; font-size: .8rem; }
-  .hint { text-align: center; max-width: 260px; color: #8fc3cc; }
+  .hint { text-align: center; max-width: 340px; color: #8fc3cc; font-size: .85rem; line-height: 1.35; }
   .four { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .big4 { display: grid; justify-items: center; background: linear-gradient(#2c2b28, #1b1a18); border: 1px solid #4a463f; border-radius: 6px; padding: .4rem .2rem; }
   .big4 b { font-family: var(--head); font-size: 1.35rem; color: #e9f6f8; }
