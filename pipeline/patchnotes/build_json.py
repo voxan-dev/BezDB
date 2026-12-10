@@ -119,5 +119,10 @@ if INDEX:
         pages.append(dict(id=d, k="m", t=cells[0].strip("[]"), n=cells[2], d=d, b=cells[3], a=cells[4], h=""))
 
 lic = re.search(r"## Lizenz und Quelle\n\n(.*)", open(f"{WIKI}/README.md").read(), re.S).group(1).strip()
-json.dump(dict(pages=pages, groups=groups, lic=sanitize(fix_links(md2html(lic)))), open(OUT, "w"), ensure_ascii=False, separators=(",", ":"))
+# one page per line, so git and GitHub can diff the file
+doc = dict(groups=groups, lic=sanitize(fix_links(md2html(lic))))
+with open(OUT, "w") as f:
+    f.write(json.dumps(doc, ensure_ascii=False, separators=(",", ":"))[:-1] + ',"pages":[\n')
+    f.write(",\n".join(json.dumps(p, ensure_ascii=False, separators=(",", ":")) for p in pages))
+    f.write("\n]}\n")
 print(len(pages), os.path.getsize(OUT))
