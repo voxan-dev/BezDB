@@ -68,6 +68,7 @@
     reference: ['belegt', 'sourced', 'sourcé', 'Aus Guides, Videos oder Patchnotes der Originalzeit', 'From guides, videos or patch notes of the original game', 'D’après guides, vidéos ou notes de l’époque'],
     guess: ['geschätzt', 'estimated', 'estimé', 'Von den Bezgelor-Entwicklern geschätzt (kein Beleg gefunden)', 'Estimated by the Bezgelor developers (no source found)', 'Estimé par les développeurs de Bezgelor'],
   };
+  const ROUTE = { dungeon: 'dungeons', adventure: 'adventures', expedition: 'shiphands', raid: 'raids' };
   const ROLE = { boss: ['Boss', 'Boss', 'Boss'], miniboss: ['Miniboss', 'Miniboss', 'Mini-boss'], trash: ['Gegnergruppe', 'Trash', 'Groupe'] };
 
   const nameOf = (r) => (r ? nm(r) || r.n : '');
@@ -234,7 +235,7 @@
       <span class="badge" title={tx('So läuft der Kampf auf dem Bezgelor-Privatserver. Das Original-WildStar kann anders gewesen sein.', 'How the fight runs on the Bezgelor private server. The original WildStar may have differed.', 'Le combat tel que le serveur privé Bezgelor le joue. L’original a pu être différent.')}>{tx('Bezgelor-Server · nicht Original', 'Bezgelor server · not the original', 'Serveur Bezgelor · pas l’original')}</span>
     </h2>
     <p class="lead">
-      {f.inst.n}{#if e.role}{' · '}{tx(...(ROLE[e.role] || [e.role, e.role, e.role]))}{/if}.
+      {#if ROUTE[f.inst.kind]}<a href="#/{ROUTE[f.inst.kind]}/{f.inst.slug}">{f.inst.n}</a>{:else}{f.inst.n}{/if}{#if e.role}{' · '}{tx(...(ROLE[e.role] || [e.role, e.role, e.role]))}{/if}.
       {tx('So hat der Bezgelor-Server diesen Kampf nachgebaut: Phasen, Zeitplan der Fähigkeiten und Werte stammen aus seinen Kampfskripten, nicht aus dem Original-Spiel.',
         'How the Bezgelor server rebuilt this fight: phases, ability timings and values come from its encounter scripts, not from the original game.',
         'Comment le serveur Bezgelor a recréé ce combat : phases, minutage et valeurs viennent de ses scripts, pas du jeu original.')}
