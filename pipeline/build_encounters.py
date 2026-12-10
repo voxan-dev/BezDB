@@ -143,8 +143,10 @@ def instance_names(names, inst):
 
 def lore(names, inst):
     """datacubes, tales and journal entries the client places in the instance's zones"""
-    zones = {z for z in inst.get('zone_ids') or [] if z}
-    if not names.ok or not zones:
+    # only the instance's own zones (WorldZone flag 0x10): adventures also list the open-world zone around them,
+    # whose datacubes are not theirs
+    zones = {z for z in inst.get('zone_ids') or [] if z and (names.wz.get(z) or {}).get('flags', 0) & 0x10} if names.ok else set()
+    if not zones:
         return []
     out = []
     for i, c in sorted(names.datacubes.items()):
@@ -159,10 +161,32 @@ def lore(names, inst):
         body = {k: names.texts(c.get(f'localizedTextIdText{j:02d}')).get(k) for k in names.langs for j in (0,)}
         for k, v in body.items():
             if v:
-                v = re.sub(r'<[^>]+>', '', v).strip()
+                v = re.sub(r'<[^>]+>', '', v.replace('\\n', '\n')).strip()
                 r['x' + k[1:]] = v[:420] + ('…' if len(v) > 420 else '')
         out.append(r)
     return out
+
+
+def description(names, inst):
+    """the official blurb of the instance (MatchingGameMap description) without its leading facts
+    (minimum level, players, faction only), in all languages"""
+    if not names.ok:
+        return {}
+    for i in inst.get('matching_game_map_ids') or []:
+        t = names.texts((names.mgm.get(i) or {}).get('localizedTextIdDescription'))
+        if not t:
+            continue
+        out = {}
+        for k, v in t.items():
+            v = re.sub(r'<[^>]+>', '', v.replace('\\n', '\n')).strip()
+            paras = [x.strip() for x in re.split(r'\n\s*\n|\n', v) if x.strip()]
+            while paras and len(paras[0]) < 45:
+                paras.pop(0)
+            if paras:
+                out['d' + k[1:]] = '\n\n'.join(paras)
+        if out:
+            return out
+    return {}
 
 
 KINDS = ('dungeon', 'adventure', 'expedition', 'raid')
@@ -369,7 +393,7 @@ def main():
                 'lvl': lvl.get('normal_creature_level') or lvl.get('queue_min'), 'vlvl': lvl.get('veteran_creature_level'),
                 'size': gs.get('max') if isinstance(gs, dict) else gs, 'vet': 'veteran' in (inst.get('difficulties') or {}),
                 'min': inst.get('expected_completion_minutes'),
-                'bosses': bosses, 'lore': lore(names, inst)[:60]}.items() if v not in (None, [], False)})
+                **description(names, inst), 'bosses': bosses, 'lore': lore(names, inst)[:60]}.items() if v not in (None, [], False)})
         if encs:
             doc = {'slug': inst['slug'], 'n': inst.get('name'), 'kind': inst.get('kind'), 'encounters': encs}
             with open(os.path.join(out, inst['slug'] + '.json'), 'w', encoding='utf-8') as fh:

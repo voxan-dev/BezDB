@@ -29,6 +29,7 @@
     raid: tx('Raids für 20 Spieler.', 'Twenty-player raids.', 'Raids à 20 joueurs.'),
   };
   const lvl = (x) => (x.lvl ? x.lvl : '–') + (x.vlvl && x.vlvl !== x.lvl ? ` / ${x.vlvl}` : '');
+  const desc = (x) => ({ de: x.dd, fr: x.df }[app.lang] || x.d || '');
   const ex = (r) => (r ? ({ de: r.xd, fr: r.xf }[app.lang] || r.x) : '');
 </script>
 
@@ -50,6 +51,8 @@
       {#if inst.min}<li><b>{inst.min} min</b><span>{tx('übliche Dauer', 'usual length', 'durée habituelle')}</span></li>{/if}
       {#if inst.bosses}<li><b>{inst.bosses.filter((b) => b.role === 'boss').length || inst.bosses.length}</b><span>{tx('Bosse', 'bosses', 'boss')}</span></li>{/if}
     </ul>
+
+    {#if desc(inst)}<p class="desc">{desc(inst)}</p>{/if}
 
     {#if inst.bosses?.length}
       <section class="card">
@@ -111,6 +114,7 @@
   .crumbs a { color: var(--text-2); }
   h1 { font-size: 2.2rem; margin: .2rem 0 .1rem; }
   .alt { color: var(--muted); margin: 0 0 .6rem; }
+  .desc { color: var(--text-2); max-width: 85ch; white-space: pre-line; line-height: 1.55; }
   .lead { color: var(--text-2); max-width: 85ch; }
   .facts { display: flex; flex-wrap: wrap; gap: .4rem 2rem; margin: .8rem 0 1rem; padding: 0; list-style: none; }
   .facts b { display: block; font: 600 1.2rem var(--head); }
