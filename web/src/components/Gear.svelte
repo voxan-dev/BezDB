@@ -306,7 +306,7 @@
                 {/each}
               </div>
             {:else}
-              <p class="muted hint">{tx('Slot anklicken zum Ausrüsten, Rechtsklick leert ihn. Kleine Kreise darunter sind Runenplätze.', 'Click a slot to equip, right-click clears it. The small circles below are rune slots.', 'Cliquez un emplacement pour équiper, clic droit pour vider.')}<br /><small>{tx('Rüstung im Bild: Startausrüstung der Klasse', 'Armor shown: class starter outfit', 'Armure affichée : tenue de départ')}</small></p>
+              <p class="muted hint">{tx('Slot anklicken zum Ausrüsten, Rechtsklick leert ihn. Kleine Kreise darunter sind Runenplätze.', 'Click a slot to equip, right-click clears it. The small circles below are rune slots.', 'Cliquez un emplacement pour équiper, clic droit pour vider.')}</p>
             {/if}
           </div>
 
@@ -439,7 +439,6 @@
   .model :global(.compact .canvas) { height: 100%; aspect-ratio: auto; }
   .mid > .tip { position: absolute; bottom: 8px; z-index: 2; }
   .mid > .setsum, .mid > .hint { flex: none; margin: 0; }
-  .hint small { color: var(--muted); font-size: .7rem; }
   .cls { font-family: var(--head); font-size: 2rem; color: #e9f6f8; text-shadow: 0 2px 8px #000; }
   .tip, .setsum { width: 100%; max-width: 300px; background: rgba(3, 14, 17, .85); border: 1px solid #1f5966; border-radius: 4px; padding: .5rem .7rem; font-size: .85rem; color: #39b5d4; }
   .tn { font-family: var(--head); font-size: 1.05rem; }
