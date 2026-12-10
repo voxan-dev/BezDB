@@ -3,7 +3,7 @@
   import { tx } from '../lib/i18n.js';
   let { id } = $props();
   let done = $state(false);
-  const cmd = $derived(`!item add ${id}`);
+  const cmd = $derived(`/c item add ${id}`);
   async function copy() {
     try { await navigator.clipboard.writeText(cmd); done = true; setTimeout(() => (done = false), 1500); } catch { /* clipboard blocked: text stays selectable */ }
   }

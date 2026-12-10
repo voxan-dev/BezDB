@@ -156,7 +156,7 @@
     try { await navigator.clipboard.writeText(text); flash(msg); } catch { flash(text); }
   }
   const shareLink = () => `${location.origin}${location.pathname}#/gear?b=${encodeBuild($state.snapshot(b))}`;
-  const commands = () => ids.map((id) => `!item add ${id}`).join('\n');
+  const commands = () => ids.map((id) => `/c item add ${id}`).join('\n');
 
   // ---- display ----
   const fmt = (v, d = 2) => Number(v || 0).toLocaleString({ de: 'de-DE', fr: 'fr-FR' }[app.lang] || 'en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -293,7 +293,7 @@
         <button class="btn" onclick={remove}>{tx('Set löschen', 'Delete set', 'Supprimer')}</button>{/if}
       <button class="btn" onclick={() => copy(shareLink(), tx('Link kopiert.', 'Link copied.', 'Lien copié.'))}>{tx('Link teilen', 'Share link', 'Partager le lien')}</button>
       <button class="btn" disabled={!ids.length} onclick={() => copy(commands(), tx(`${ids.length} Befehle kopiert.`, `${ids.length} commands copied.`, `${ids.length} commandes copiées.`))}
-        title={tx('GM-Befehle für Bezgelor: alle Teile und Runen geben', 'Bezgelor GM commands: give every piece and rune', 'Commandes MJ Bezgelor')}>!item add ({ids.length})</button>
+        title={tx('GM-Befehle für Bezgelor: alle Teile und Runen geben', 'Bezgelor GM commands: give every piece and rune', 'Commandes MJ Bezgelor')}>/c item add ({ids.length})</button>
       {#if note}<span class="note">{note}</span>{/if}
     </div>
   {/if}
