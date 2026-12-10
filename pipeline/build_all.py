@@ -90,6 +90,11 @@ def main():
     run(py, os.path.join(HERE, 'build_data.py'), '--jh', jh, '--en', en, '--de', de, '--fr', fr, '--client-json', os.path.join(w, 'DB-json'), '--out', data)
     run(py, os.path.join(HERE, 'build_customizer.py'), '--client-json', os.path.join(w, 'DB-json'), '--en', en, '--de', de, '--fr', fr,
         '--out', os.path.join(data, 'customizer.json'))
+    # character equipper and rune sets (data/gear), LAS and AMP planner (data/las.json); before the icons, which
+    # build_las adds ability icon names to
+    run(py, os.path.join(HERE, 'build_gear.py'), '--client-json', os.path.join(w, 'DB-json'), '--en', en, '--de', de, '--fr', fr, '--data', data)
+    run(py, os.path.join(HERE, 'build_las.py'), '--client-json', os.path.join(w, 'DB-json'), '--en', en, '--de', de, '--fr', fr, '--data', data,
+        '--icons', os.path.join(a.out, 'icons.json'))
     run(py, os.path.join(HERE, 'build_icons.py'), '--client', os.path.join(w, 'client'), '--icons', os.path.join(a.out, 'icons.json'),
         '--out', os.path.join(a.out, 'icons'))
     run(py, os.path.join(HERE, 'build_maps.py'), '--client', os.path.join(w, 'client'), '--jh', jh,

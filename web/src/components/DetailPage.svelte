@@ -10,6 +10,7 @@
   import RefTable from './RefTable.svelte';
   import Coords from './Coords.svelte';
   import SaveStar from './SaveStar.svelte';
+  import GiveCommand from './GiveCommand.svelte';
   import CompareModal from './CompareModal.svelte';
   import ItemTooltip from './ItemTooltip.svelte';
   import SpellDamage from './SpellDamage.svelte';
@@ -212,7 +213,8 @@
           </p>
           {#if type === 'items'}
             <p class="act"><SaveStar item={d} label />
-              <button class="cmp" onclick={() => (cmpOpen = true)}>{tx('Vergleichen', 'Compare', 'Comparer')}{#if app.saved.filter((x) => String(x.id) !== String(d.id)).length} ({app.saved.filter((x) => String(x.id) !== String(d.id)).length}){/if}</button></p>
+              <button class="cmp" onclick={() => (cmpOpen = true)}>{tx('Vergleichen', 'Compare', 'Comparer')}{#if app.saved.filter((x) => String(x.id) !== String(d.id)).length} ({app.saved.filter((x) => String(x.id) !== String(d.id)).length}){/if}</button>
+              <GiveCommand id={d.id} /></p>
             {#if cmpOpen}<CompareModal {id} onclose={() => (cmpOpen = false)} />{/if}
           {/if}
         </div>
@@ -345,7 +347,7 @@
   .more { font-size: .82rem; margin: .6rem 0 0; }
   .cmp { background: none; border: 1px solid var(--line); color: var(--text-2); font: inherit; font-size: .88rem; padding: .3rem .65rem; border-radius: var(--r); cursor: pointer; }
   .cmp:hover { color: var(--text); border-color: var(--text-2); }
-  .act { display: flex; align-items: center; gap: 1rem; margin: .6rem 0 0; font-size: .88rem; }
+  .act { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin: .6rem 0 0; font-size: .88rem; }
   .note { margin: .7rem 0 0; font-size: .82rem; color: var(--muted); line-height: 1.5; border-left: 2px solid var(--brand); padding-left: .6rem; }
   .loading { padding: 4rem 0; color: var(--muted); }
   @media (max-width: 900px) { .layout, .withmodel .hero-in { grid-template-columns: 1fr; } }

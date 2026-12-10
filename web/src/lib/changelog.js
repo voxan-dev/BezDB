@@ -1,0 +1,16 @@
+// "Neu auf Datacube": what changed on the site, newest first. Shown in the left margin on wide screens
+// (NewsRail.svelte) and on the start page otherwise. Add an entry here with each visible change.
+// Each entry: date (YYYY-MM-DD), texts in de/en/fr, optional link (hash route).
+export const CHANGES = [
+  { date: '2026-12-10', link: '#/gear', de: 'Charakter-Ausrüster: Volk, Klasse und Stufe wählen, Ausrüstung und Runen anlegen, Werte wie auf Bezgelor, bis zu 10 Sets speichern und als Link teilen.', en: 'Character equipper: pick race, class and level, equip gear and runes, stats as on Bezgelor, save up to 10 sets and share them as a link.', fr: 'Équipement de personnage : race, classe, niveau, équipement et runes, statistiques comme sur Bezgelor, 10 ensembles enregistrables.' },
+  { date: '2026-12-10', link: '#/sets', de: 'Runen-Sets: alle Sets mit Boni und zugehörigen Runen.', en: 'Rune sets: every set with its bonuses and runes.', fr: 'Ensembles de runes : bonus et runes de chaque ensemble.' },
+  { date: '2026-12-10', link: '#/las', de: 'LAS- und AMP-Planer: Fähigkeiten, Stufen und AMPs je Klasse (erste Fassung).', en: 'LAS and AMP planner: abilities, tiers and AMPs per class (first version).', fr: 'Planificateur LAS et AMP : capacités, rangs et AMP par classe (première version).' },
+  { date: '2026-12-10', de: 'Item-Seiten zeigen den GM-Befehl „!item add“ zum Kopieren.', en: 'Item pages show the GM command “!item add” to copy.', fr: 'Les pages d’objet affichent la commande MJ « !item add » à copier.' },
+  { date: '2026-12-09', link: '#/', de: 'Bezgelor-News und Release Notes auf der Startseite.', en: 'Bezgelor news and release notes on the start page.', fr: 'Actualités et notes de version de Bezgelor sur la page d’accueil.' },
+  { date: '2026-12-09', link: '#/spells', de: 'Zauber: Schaden und Heilung je Stufe, Telegrafe; Kreaturen zeigen ihren Fähigkeitenschaden.', en: 'Spells: damage and healing per level, telegraphs; creatures show their ability damage.', fr: 'Sorts : dégâts et soins par niveau, télégraphes.' },
+  { date: '2026-12-09', link: '#/quests', de: 'Über 1.200 Quests, 2.100 Erfolge und weitere Einträge direkt aus dem Spielclient ergänzt.', en: 'Over 1,200 quests, 2,100 achievements and more added straight from the game client.', fr: 'Plus de 1 200 quêtes, 2 100 hauts faits et d’autres entrées ajoutés depuis le client.' },
+  { date: '2026-12-08', de: 'Datacube ist online unter datacube.nexus.', en: 'Datacube is online at datacube.nexus.', fr: 'Datacube est en ligne sur datacube.nexus.' },
+  { date: '2026-12-08', link: '#/compare', de: 'Merkliste und Item-Vergleich, Französisch, Handy-Ansicht, Musik & Videos.', en: 'Watch list and item comparison, French, phone layout, music & videos.', fr: 'Liste et comparaison d’objets, français, affichage mobile, musique et vidéos.' },
+  { date: '2026-12-07', de: 'Item-Tooltips wie im Spiel, neues Design.', en: 'Item tooltips as in the game, new design.', fr: 'Infobulles comme en jeu, nouveau design.' },
+  { date: '2026-12-06', link: '#/allmounts', de: '3D-Modelle für Reittiere, Haustiere und Dekor; Fundorte auf Gebietskarten; Charakter-Customizer.', en: '3D models for mounts, pets and decor; locations on zone maps; character customizer.', fr: 'Modèles 3D, emplacements sur les cartes, création de personnage.' },
+];
