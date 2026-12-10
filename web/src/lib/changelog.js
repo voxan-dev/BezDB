@@ -2,6 +2,7 @@
 // (NewsRail.svelte) and on the start page otherwise. Add an entry here with each visible change.
 // Each entry: date (YYYY-MM-DD), texts in de/en/fr, optional link (hash route).
 export const CHANGES = [
+  { date: '2026-12-10', link: '#/gear', de: 'Ausrüster: Fokuserneuerung, Reflexionschance und PvP-Kraft/-Heilung/-Verteidigung rechnen jetzt mit dem Wert (am Spiel geprüft).', en: 'Equipper: Focus Recovery, Reflect Chance and PvP Power/Healing/Defense now use their ratings (checked in game).', fr: 'Équipement : régénération de concentration, renvoi et JcJ calculés à partir des indices.' },
   { date: '2026-12-10', link: '#/gear', de: 'Ausrüster: „Nur tragbare“ zeigt bei Runen nur solche, deren Gegenstandsstufe nicht über der des Items liegt.', en: 'Equipper: “Wearable only” lists only runes whose item level is not above the item’s.', fr: 'Équipement : « Portables seulement » ne liste que les runes de niveau inférieur ou égal à l’objet.' },
   { date: '2026-12-10', link: '#/gear', de: 'Ausrüster: Item-Tooltip als Vorschau beim Überfahren der Itemauswahl.', en: 'Equipper: item tooltip preview when hovering the item picker.', fr: 'Équipement : aperçu de l’infobulle au survol.' },
   { date: '2026-12-10', link: '#/gear', de: 'Ausrüster: Itemauswahl filtert nach Gegenstandsstufe, benötigter Stufe, Qualität und Quelle.', en: 'Equipper: item picker filters by item level, required level, quality and source.', fr: 'Équipement : filtres par niveau d’objet, niveau requis, qualité et source.' },
