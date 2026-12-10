@@ -291,6 +291,20 @@ def main():
     zon_l = json.load(open(os.path.join(a.data, 'zones', 'list.json'), encoding='utf-8'))
     zc = {k: i for i, k in enumerate(zon_l['cols'])}
     zn = {r[zc['id']]: {k: r[zc[k]] for k in ('n', 'nd', 'nf') if k in zc and r[zc[k]]} for r in zon_l['rows']}
+    # sub-maps (The Oculus, Genetic Archives - Act 2, Bio-Dome 4) -> top map of the instance or zone
+    # (Datascape, Genetic Archives, Farside): Jabbithole zone game_id = MapZone.ID, follow mapZoneIdParent
+    mz = {r['ID']: r for r in rows(c, 'MapZone')}
+    if mz:
+        for f in os.listdir(os.path.join(a.data, 'zones')):
+            if f[:-5].isdigit():
+                for k, d in json.load(open(os.path.join(a.data, 'zones', f), encoding='utf-8')).items():
+                    m, seen = mz.get(d.get('game_id')), set()
+                    while m and m['mapZoneIdParent'] in mz and m['ID'] not in seen:
+                        seen.add(m['ID'])
+                        m = mz[m['mapZoneIdParent']]
+                    top = name(m['localizedTextIdName']) if m else None
+                    if top and top.get('n'):
+                        zn[int(k)] = top
     drops = {}
     idir = os.path.join(a.data, 'items')
     for f in os.listdir(idir):
