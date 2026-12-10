@@ -11,6 +11,10 @@
   import Compare from './components/Compare.svelte';
   import Media from './components/Media.svelte';
   import Legal from './components/Legal.svelte';
+  import Gear from './components/Gear.svelte';
+  import Sets from './components/Sets.svelte';
+  import Las from './components/Las.svelte';
+  import NewsRail from './components/NewsRail.svelte';
   import { meta } from './lib/data.js';
   import { nm } from './lib/state.svelte.js';
 
@@ -212,6 +216,7 @@
   {/if}
 </header>
 
+<NewsRail rail />
 <main>
   {#if !parts.length}
     <Home />
@@ -219,6 +224,12 @@
     <Customizer />
   {:else if type === 'compare'}
     {#key app.route.query.toString()}<Compare />{/key}
+  {:else if type === 'gear'}
+    {#key app.route.query.get('b')}<Gear />{/key}
+  {:else if type === 'sets'}
+    <Sets />
+  {:else if type === 'las'}
+    <Las />
   {:else if type === 'media'}
     <Media />
   {:else if type === 'impressum' || type === 'datenschutz'}

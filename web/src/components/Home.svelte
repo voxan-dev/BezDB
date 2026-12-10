@@ -5,6 +5,7 @@
   import { meta, list } from '../lib/data.js';
   import ModelView from './ModelView.svelte';
   import NewsGallery from './NewsGallery.svelte';
+  import NewsRail from './NewsRail.svelte';
   import { L, num, tx } from '../lib/i18n.js';
   import { TYPES, GROUPS, TOOLS, HOME_LINKS } from '../lib/types.js';
   import { nm, recent } from '../lib/state.svelte.js';
@@ -99,12 +100,16 @@
       {:else}
         <p class="muted small">{tx('Noch nichts. Geöffnete Seiten erscheinen hier.', 'Nothing yet. Pages you open show up here.', 'Rien pour l’instant. Les pages ouvertes apparaissent ici.')}</p>
       {/if}
+      <!-- on wide screens the list sits in the left margin of every page instead (App.svelte) -->
+      <div class="newshere"><NewsRail max={6} /></div>
     </section>
   </div>
 </div>
 
 <style>
   .home { padding-top: 2.2rem; }
+  .newshere { margin-top: 1.4rem; }
+  @media (min-width: 1920px) { .newshere { display: none; } }
   .top { display: grid; grid-template-columns: minmax(0, 760px) minmax(280px, 1fr); gap: 2rem; align-items: center; margin-bottom: 2rem; }
   .find { min-width: 0; }
   .show { position: relative; min-width: 0; }

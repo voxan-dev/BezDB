@@ -258,6 +258,9 @@ export const TYPES = {
 };
 
 export const TOOLS = {
+  gear: { group: 'tools', de: 'Charakter-Ausrüster', en: 'Character equipper', fr: 'Équipement de personnage' },
+  las: { group: 'tools', de: 'LAS- & AMP-Planer', en: 'LAS & AMP planner', fr: 'Planificateur LAS & AMP' },
+  sets: { group: 'database', de: 'Runen-Sets', en: 'Rune sets', fr: 'Ensembles de runes' },
   customizer: { group: 'tools', de: 'Charakter-Customizer', en: 'Character customizer', fr: 'Création de personnage' },
   compare: { group: 'tools', de: 'Vergleich (Merkliste)', en: 'Compare (watch list)', fr: 'Comparaison (liste)' },
   media: { group: 'tools', de: 'Musik & Videos', en: 'Music & videos', fr: 'Musique et vidéos' },
