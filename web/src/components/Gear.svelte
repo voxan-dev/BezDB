@@ -143,7 +143,7 @@
     const match = (x) => !words.length || words.every((w) => `${x.n} ${x.nd || ''} ${x.nf || ''}`.toLowerCase().includes(w));
     if (picker.rune != null) {
       const el = runeSlots(items[picker.slot])[picker.rune];
-      return (runes || []).filter((r) => runeFits(r, el) && r.q >= minQ && passFil(r) && match(r) && (!onlyWearable || wearable(r, b, null)));
+      return (runes || []).filter((r) => runeFits(r, el) && r.q >= minQ && passFil(r) && match(r) && (!onlyWearable || (wearable(r, b, null) && (r.pl || 0) <= (items[picker.slot]?.pl || 0))));
     }
     return (pool[picker.slot] || []).filter((x) => x.q >= minQ && passFil(x) && match(x) && (!onlyWearable || wearable(x, b, cls)));
   });
