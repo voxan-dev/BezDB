@@ -22,6 +22,8 @@
   let runes = $state(null);
   let store = $state(loadBuilds());
   let b = $state(blank());        // the build being edited
+  // 3D preview: the equipped armor pieces
+  const armorShown = $derived(['head', 'shoulder', 'chest', 'hands', 'legs', 'feet'].map((k) => b.items[k]).filter(Boolean));
   let picker = $state(null);      // { slot } or { slot, rune: index }
   let q = $state('');
   let onlyWearable = $state(true);
@@ -288,7 +290,7 @@
               <div class="muted">{race ? peopleName({ r: race, fac: b.fac }) : ''} · {nm(meta.factions[b.fac])}</div>
             </div>
             <div class="model">
-              {#await preview then mod}{@const P = mod.default}<P race={b.race} gender={b.sex || 0} {labels} outfit={[b.cls, 0]} compact />{/await}
+              {#await preview then mod}{@const P = mod.default}<P race={b.race} gender={b.sex || 0} {labels} items={armorShown} compact />{/await}
             </div>
             {#if hover}
               <div class="tip">

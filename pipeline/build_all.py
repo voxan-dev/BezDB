@@ -101,6 +101,10 @@ def main():
         '--out', os.path.join(a.out, 'maps'))
     run(py, os.path.join(HERE, 'build_models.py'), '--client', os.path.join(w, 'client'), '--client-json', os.path.join(w, 'DB-json'),
         '--out', os.path.join(a.out, 'models'))
+    # armor of all armor items for the equipper (read from the archive; repeat until it exits 0)
+    while subprocess.call([py, os.path.join(HERE, 'build_models.py'), '--index', idx('ClientData'), '--unpack', unpack,
+                           '--client-json', os.path.join(w, 'DB-json'), '--out', os.path.join(a.out, 'models'), '--gear', '--budget', '150']) == 3:
+        pass
     run(py, os.path.join(HERE, 'build_objects.py'), '--index', idx('ClientData'), '--unpack', unpack,
         '--client-json', os.path.join(w, 'DB-json'), '--jh', jh, '--lang', os.path.join(w, 'lang'), '--out', os.path.join(a.out, 'objects'))
     run(py, os.path.join(HERE, 'build_tooltip.py'), '--index', idx('ClientData'), '--unpack', unpack, '--out', os.path.join(a.out, 'ui'))
