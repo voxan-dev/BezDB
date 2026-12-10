@@ -1,7 +1,7 @@
 <script>
-  import { searchData } from '../lib/data.js';
+  import { searchData, searchAll } from '../lib/data.js';
   import { app, nm, go, altName } from '../lib/state.svelte.js';
-  import { t, L } from '../lib/i18n.js';
+  import { t, L, tx } from '../lib/i18n.js';
   import { TYPES } from '../lib/types.js';
   import Icon from './Icon.svelte';
 
@@ -15,25 +15,23 @@
 
   const ORDER = Object.keys(TYPES);
 
+  let total = $state(0);
   async function run(text) {
-    const s = text.trim().toLowerCase();
-    if (s.length < 2) { results = []; return; }
+    if (text.trim().length < 2) { results = []; total = 0; return; }
     loading = true;
-    const data = await searchData();
+    const all = await searchAll(text, nm, ORDER);
     loading = false;
-    const words = s.split(/\s+/);
-    const hits = [];
-    for (const e of data) {
-      if (words.every((w) => e.s.includes(w))) {
-        const name = nm(e).toLowerCase();
-        const score = (name === s ? 0 : name.startsWith(s) ? 1 : 2) * 100 + ORDER.indexOf(e.t) + name.length / 1000;
-        hits.push([score, e]);
-        if (hits.length > 4000) break;
-      }
-    }
-    hits.sort((a, b) => a[0] - b[0]);
-    results = hits.slice(0, 40).map((h) => h[1]);
+    total = all.length;
+    results = all.slice(0, 40);
     sel = 0;
+  }
+
+  function showAll() {
+    const s = q.trim();
+    open = false;
+    q = '';
+    results = [];
+    go('search?q=' + encodeURIComponent(s));
   }
 
   function input() {
@@ -43,6 +41,7 @@
   }
 
   function key(e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.shiftKey) && q.trim().length >= 2) { showAll(); e.preventDefault(); return; }
     if (!results.length) return;
     if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, results.length - 1); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); e.preventDefault(); }
@@ -76,6 +75,7 @@
             <span class="type">{L(TYPES[r.t]?.one)}</span>
           </button>
         {/each}
+        <button class="all" onmousedown={showAll}>{tx('Alle Ergebnisse anzeigen', 'Show all results', 'Afficher tous les résultats')} ({total.toLocaleString(app.lang)}) →</button>
       {/if}
     </div>
   {/if}
@@ -100,5 +100,8 @@
   .alt { color: var(--muted); font-size: .85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .type { margin-left: auto; font-size: .78rem; color: var(--muted); white-space: nowrap; padding-left: .5rem; }
   .dot { width: 28px; height: 28px; border-radius: 3px; background: var(--surface-3); flex: none; }
+  .all { position: sticky; bottom: -.35rem; display: block; width: 100%; margin-top: .3rem; background: var(--surface-1) !important; padding: .55rem .6rem; border: 0; border-top: 1px solid var(--line);
+    color: var(--accent); font: inherit; text-align: left; cursor: pointer; }
+  .all:hover { color: var(--text); }
   .empty { padding: .8rem; color: var(--muted); }
 </style>
