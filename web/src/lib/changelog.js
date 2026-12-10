@@ -2,6 +2,7 @@
 // (NewsRail.svelte) and on the start page otherwise. Add an entry here with each visible change.
 // Each entry: date (YYYY-MM-DD), texts in de/en/fr, optional link (hash route).
 export const CHANGES = [
+  { date: '2026-12-10', link: '#/gear', de: 'Ausrüster: Item-Tooltip als Vorschau beim Überfahren der Itemauswahl.', en: 'Equipper: item tooltip preview when hovering the item picker.', fr: 'Équipement : aperçu de l’infobulle au survol.' },
   { date: '2026-12-10', link: '#/gear', de: 'Ausrüster: Itemauswahl filtert nach Gegenstandsstufe, benötigter Stufe, Qualität und Quelle.', en: 'Equipper: item picker filters by item level, required level, quality and source.', fr: 'Équipement : filtres par niveau d’objet, niveau requis, qualité et source.' },
   { date: '2026-12-10', link: '#/gear', de: 'Ausrüster: Werte mit dem Charakterfenster im Spiel abgeglichen (Angriffs-/Unterstützungskraft aus dem Wert, Max. Schild, Elan, Intensität, Abklingzeit, Kontrolldauer, PvP).', en: 'Equipper: stats checked against the in-game character sheet (Assault/Support Power from rating, Max Shield, Vigor, Intensity, cooldown, CC duration, PvP).', fr: 'Équipement : statistiques vérifiées avec la fiche du jeu (puissance, bouclier max., vigueur, intensité, JcJ).' },
   { date: '2026-12-10', link: '#/las', de: 'LAS-Planer: bis zu 10 Builds mit Namen speichern, aktive Stufe-4/8-Boni stehen rechts.', en: 'LAS planner: save up to 10 named builds, active tier 4/8 bonuses listed on the right.', fr: 'Planificateur LAS : 10 builds nommés, bonus de rang 4/8 actifs à droite.' },
