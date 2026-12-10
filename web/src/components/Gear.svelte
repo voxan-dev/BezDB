@@ -5,7 +5,8 @@
   import { app, nm } from '../lib/state.svelte.js';
   import { tx, num } from '../lib/i18n.js';
   import { QUALITY, SOURCES } from '../lib/types.js';
-  import { list as dbList } from '../lib/data.js';
+  import { list as dbList, detail, meta as dbMeta } from '../lib/data.js';
+  import ItemTooltip from './ItemTooltip.svelte';
   import Icon from './Icon.svelte';
   import { gearMeta, slotItems, runeItems, wearable, runeFits, runeSlots, totals, sheet, propsOf,
     loadBuilds, saveBuilds, MAX_BUILDS, encodeBuild, decodeBuild } from '../lib/gear.js';
@@ -27,7 +28,22 @@
   let minQ = $state(0);
   // picker filters like the database lists: item level, required level, quality, source
   let fil = $state({ il0: '', il1: '', rl0: '', rl1: '', q: '', src: '' });
-  let srcMap = $state(null);       // item id -> source letters (items/list.json, loaded on first use)
+  let srcMap = $state(null);
+  // tooltip preview in the picker: the game tooltip of the hovered item (item detail data, loaded on hover)
+  let ptip = $state(null);          // {d, x, y}
+  let lookups = $state(null);
+  let tipTok = 0;
+  async function tipOn(e, x) {
+    const my = ++tipTok;
+    const r = e.currentTarget.getBoundingClientRect();
+    const pos = { x: r.right + 392 > innerWidth ? Math.max(8, r.left - 382) : r.right + 12, y: r.top };
+    try {
+      const [d, m] = await Promise.all([detail('items', x.id), lookups ? null : dbMeta()]);
+      if (m) lookups = m.lookups;
+      if (my === tipTok && d) ptip = { d, ...pos };
+    } catch { /* no detail data */ }
+  }
+  function tipOff() { tipTok++; ptip = null; }       // item id -> source letters (items/list.json, loaded on first use)
   $effect(() => {
     if (fil.src && !srcMap) dbList('items').then((rows) => (srcMap = new Map(rows.map((r) => [r.id, r.src || ''])))).catch(() => (srcMap = new Map()));
   });
@@ -360,7 +376,7 @@
           <button class="pi none" onclick={() => choose(null)}>{tx('– leeren –', '– clear –', '– vider –')}</button>
           {#if picker.rune == null && !pool[picker.slot]}<p class="muted">{tx('Lädt …', 'Loading …', 'Chargement …')}</p>{/if}
           {#each list.slice(0, shown) as x (x.id)}
-            <button class="pi" onclick={() => choose(x)}>
+            <button class="pi" onclick={() => { tipOff(); choose(x); }} onmouseenter={(e) => tipOn(e, x)} onmouseleave={tipOff}>
               <Icon name={x.i} size={34} q={x.q} />
               <span class="pn"><span class="q{x.q}">{nm(x)}</span>
                 <small class="muted">{tx('GS', 'iLvl', 'NO')} {x.pl}{x.rl ? ' · ' + tx('Stufe', 'Lvl', 'Niv.') + ' ' + x.rl : ''}{x.rs ? ' · ' + x.rs + ' ' + tx('Runen', 'runes', 'runes') : ''}{x.s ? ' · ' + nm(meta.sets[x.s]) + ' (' + x.sp + ')' : ''}</small>
@@ -369,6 +385,9 @@
             </button>
           {/each}
           {#if list.length > shown}<button class="btn more" onclick={() => (shown += 100)}>{tx('Mehr', 'More', 'Plus')} ({list.length - shown})</button>{/if}
+          {#if ptip}
+            <div class="ptip" style="left: {ptip.x}px; top: {Math.max(8, Math.min(ptip.y, innerHeight - 520))}px"><ItemTooltip d={ptip.d} {lookups} /></div>
+          {/if}
           {#if !list.length && (picker.rune != null ? runes : pool[picker.slot])}<p class="muted">{tx('Nichts Passendes.', 'Nothing fits.', 'Rien ne convient.')}</p>{/if}
         </div>
       </div>
@@ -450,6 +469,7 @@
   .note { color: var(--brand); }
 
   .veil { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); z-index: 100; display: grid; place-items: center; padding: 1rem; }
+  .ptip { position: fixed; z-index: 200; pointer-events: none; max-width: 370px; }
   .pf2 { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: flex-start; padding: 0 .8rem .6rem; }
   .fg { display: grid; justify-items: center; gap: .2rem; }
   .fg small { color: var(--text-2); font-size: .8rem; }
