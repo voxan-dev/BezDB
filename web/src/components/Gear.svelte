@@ -47,7 +47,7 @@
   }
   function tipOff() { tipTok++; ptip = null; }       // item id -> source letters (items/list.json, loaded on first use)
   $effect(() => {
-    if (fil.src && !srcMap) dbList('items').then((rows) => (srcMap = new Map(rows.map((r) => [r.id, r.src || ''])))).catch(() => (srcMap = new Map()));
+    if ((fil.src || picker) && !srcMap) dbList('items').then((rows) => (srcMap = new Map(rows.map((r) => [r.id, r.src || ''])))).catch(() => (srcMap = new Map()));
   });
   // fixed drop (boss / named creature): "Creature (Zone)", all languages for the search
   const dropText = (x) => (x.dr || []).map((c) => `${c.n || ''} ${c.nd || ''} ${c.nf || ''} ${c.z?.n || ''} ${c.z?.nd || ''} ${c.z?.nf || ''}`).join(' ');
@@ -58,6 +58,8 @@
     for (const x of (picker && picker.rune == null ? pool[picker.slot] : null) || []) for (const c of x.dr || []) if (c.z?.n && !m.has(c.z.n)) m.set(c.z.n, c.z);
     return [...m.values()].sort((a, b) => nm(a).localeCompare(nm(b), app.lang));
   });
+  // source column: the item's source kinds (items list src letters)
+  const srcText = (x) => [...(srcMap?.get(x.id) || '')].map((k) => SOURCES[k]?.[app.lang] || SOURCES[k]?.en).filter(Boolean).join(', ');
   const num0 = (v) => (v === '' || v == null ? null : Number(v));
   function passFil(x) {
     const il0 = num0(fil.il0), il1 = num0(fil.il1), rl0 = num0(fil.rl0), rl1 = num0(fil.rl1);
@@ -389,13 +391,17 @@
         <div class="pl">
           <button class="pi none" onclick={() => choose(null)}>{tx('– leeren –', '– clear –', '– vider –')}</button>
           {#if picker.rune == null && !pool[picker.slot]}<p class="muted">{tx('Lädt …', 'Loading …', 'Chargement …')}</p>{/if}
+          {#if list.length}
+            <div class="phd"><span></span><span>{tx('Name', 'Name', 'Nom')}</span><span>{tx('Stufe', 'Level', 'Niveau')}</span><span>{tx('Quelle', 'Source', 'Source')}</span><span></span></div>
+          {/if}
           {#each list.slice(0, shown) as x (x.id)}
             <button class="pi" onclick={() => { tipOff(); choose(x); }} onmouseenter={(e) => tipOn(e, x)} onmouseleave={tipOff}>
               <Icon name={x.i} size={34} q={x.q} />
               <span class="pn"><span class="q{x.q}">{nm(x)}</span>
-                <small class="muted">{tx('GS', 'iLvl', 'NO')} {x.pl}{x.rl ? ' · ' + tx('Stufe', 'Lvl', 'Niv.') + ' ' + x.rl : ''}{x.rs ? ' · ' + x.rs + ' ' + tx('Runen', 'runes', 'runes') : ''}{x.s ? ' · ' + nm(meta.sets[x.s]) + ' (' + x.sp + ')' : ''}</small>
-                <small class="st">{short(x)}</small>
-                {#if x.dr}<small class="dr">{tx('Drop', 'Drop', 'Butin')}: {dropLine(x)}</small>{/if}</span>
+                {#if x.rs || x.s}<small class="muted">{x.rs ? x.rs + ' ' + tx('Runen', 'runes', 'runes') : ''}{x.rs && x.s ? ' · ' : ''}{x.s ? nm(meta.sets[x.s]) + ' (' + x.sp + ')' : ''}</small>{/if}
+                <small class="st">{short(x)}</small></span>
+              <span class="lv">{#if (x.rl || 0) >= 50}<span class="gs" title={tx('Gegenstandsstufe', 'Item level', 'Niveau d’objet')}>{tx('GS', 'iLvl', 'NO')} {x.pl}</span>{:else}{x.rl || '–'}{/if}</span>
+              <span class="src" title={x.dr ? dropLine(x) : null}>{#if x.dr}<span class="boss">{nm(x.dr[0])}{x.dr.length > 1 ? ' +' + (x.dr.length - 1) : ''}</span><small>{nm(x.dr[0].z)}</small>{:else}<span class="muted">{srcText(x)}</span>{/if}</span>
               <a class="lnk" href="#/items/{x.id}" target="_blank" rel="noopener" onclick={(e) => e.stopPropagation()} onmouseenter={tipOff} title={tx('Item-Seite in neuem Tab', 'Item page in new tab', 'Page de l’objet (nouvel onglet)')}>{tx('Itemseite', 'Item page', 'Fiche')} ↗</a>
             </button>
           {/each}
@@ -494,7 +500,7 @@
   .rng input { width: 4.2rem; }
   .fg select { min-width: 8.5rem; }
   .pf2 input, .pf2 select { background: var(--surface-2); border: 1px solid var(--line); color: var(--text); border-radius: var(--r); padding: .35rem .4rem; }
-  .pick { width: min(720px, 100%); max-height: 86vh; display: flex; flex-direction: column; background: var(--surface-1); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); }
+  .pick { width: min(940px, 100%); max-height: 86vh; display: flex; flex-direction: column; background: var(--surface-1); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); }
   .ph { display: flex; justify-content: space-between; align-items: center; padding: .6rem .9rem; border-bottom: 1px solid var(--line); }
   .ph h2 { margin: 0; font-size: 1.25rem; }
   .x { background: none; border: 0; color: var(--muted); font-size: 1.6rem; cursor: pointer; line-height: 1; }
@@ -502,6 +508,18 @@
   .pf input[type=search] { flex: 1; min-width: 180px; }
   .chk { display: flex; gap: .3rem; align-items: center; color: var(--text-2); font-size: .85rem; }
   .pl { overflow-y: auto; padding: 0 .5rem .6rem; }
+  .phd, .pi:not(.none) { display: grid; grid-template-columns: 34px minmax(0, 1fr) 4.6rem 12rem 5.6rem; gap: .6rem; align-items: center; }
+  .phd { position: sticky; top: 0; z-index: 1; background: var(--surface-1); padding: .35rem .4rem; border-bottom: 1px solid var(--line); color: var(--text-2); font-size: .8rem; font-weight: 600; }
+  .lv { text-align: center; font-size: .9rem; color: var(--text-2); }
+  .gs { font-family: var(--mono); font-size: .78rem; color: var(--brand); white-space: nowrap; }
+  .src { display: grid; min-width: 0; font-size: .82rem; line-height: 1.25; }
+  .src > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .src .boss { color: var(--text); }
+  @media (max-width: 640px) {
+    .phd, .pi:not(.none) { grid-template-columns: 34px minmax(0, 1fr) 3.6rem auto; }
+    .phd > :nth-child(4), .pi .src { display: none; }
+  }
+  .src small { color: var(--muted); font-size: .75rem; }
   .pi { width: 100%; display: flex; gap: .6rem; align-items: center; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line-soft); color: var(--text); padding: .4rem; cursor: pointer; }
   .pi:hover { background: var(--surface-3); }
   .pi.none { color: var(--muted); justify-content: center; }
@@ -510,7 +528,6 @@
   .st { color: #5fb8d0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lnk { flex: none; align-self: center; color: var(--accent); font-size: .75rem; white-space: nowrap; padding: .2rem .5rem; border: 1px solid var(--line); border-radius: var(--r); text-decoration: none; }
   .lnk:hover { background: var(--accent-soft); border-color: var(--accent); }
-  .pn .dr { color: var(--warm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .more { margin: .5rem auto; display: block; }
 
   @media (max-width: 980px) {
