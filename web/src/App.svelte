@@ -15,6 +15,7 @@
   import Gear from './components/Gear.svelte';
   import Sets from './components/Sets.svelte';
   import Las from './components/Las.svelte';
+  import PatchNotes from './components/PatchNotes.svelte';
   import NewsRail from './components/NewsRail.svelte';
   import { meta } from './lib/data.js';
   import { nm } from './lib/state.svelte.js';
@@ -233,6 +234,8 @@
     <Las />
   {:else if type === 'search'}
     {#key app.route.query.get('q')}<SearchPage />{/key}
+  {:else if type === 'patchnotes'}
+    <PatchNotes />
   {:else if type === 'media'}
     <Media />
   {:else if type === 'impressum' || type === 'datenschutz'}
