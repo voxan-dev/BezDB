@@ -19,6 +19,10 @@
     .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }));
   cache.then((x) => (all = x)).catch((e) => { globalThis.__bzInst = null; error = e.message; });
 
+  // hand-written lore summaries from the web (WildStar wiki, news sites), with sources: public/instance-lore.json
+  let web = $state({});
+  (globalThis.__bzLore ||= fetch('instance-lore.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})))
+    .then((x) => (web = x || {}));
   const list = $derived((all || []).filter((x) => x.kind === kind));
   const inst = $derived(slug ? list.find((x) => x.slug === slug) : null);
   const ROLE = { boss: { de: 'Boss', en: 'Boss', fr: 'Boss' }, miniboss: { de: 'Miniboss', en: 'Miniboss', fr: 'Mini-boss' } };
@@ -70,6 +74,16 @@
       </section>
     {/if}
 
+    {#if web[inst.slug]}
+      {@const w = web[inst.slug]}
+      <section class="card">
+        <h2>{tx('Hintergrund', 'Background', 'Contexte')}</h2>
+        <p class="story">{app.lang === 'de' ? w.de : w.en}</p>
+        <p class="src">{tx('Zusammengefasst aus', 'Summarised from', 'Résumé d’après')}: {#each w.src as q, i}{#if i}{', '}{/if}<a href={q.u} target="_blank" rel="noopener">{q.t}</a>{/each}</p>
+      </section>
+    {/if}
+
+    {#if inst.lore?.length || !web[inst.slug]}
     <section class="card">
       <h2>{tx('Lore aus den Datenwürfeln', 'Lore from the datacubes', 'Histoire des datacubes')} {#if inst.lore?.length}<span class="n">{inst.lore.length}</span>{/if}</h2>
       {#if inst.lore?.length}
@@ -85,6 +99,7 @@
         <p class="muted">{tx('Für diese Instanz enthält der Spielclient keine Datenwürfel.', 'The game client has no datacubes for this instance.', 'Le client ne contient pas de datacube pour cette instance.')}</p>
       {/if}
     </section>
+    {/if}
   {:else}
     <h1>{L(TOOLS[route])}</h1>
     <p class="lead">{INTRO[kind]} {tx('Bosse und Kampfabläufe so, wie der Bezgelor-Server sie umsetzt; Lore aus den Datenwürfeln des Spiels.', 'Bosses and fights as the Bezgelor server runs them; lore from the game’s datacubes.', 'Boss et combats tels que Bezgelor les joue ; histoire tirée des datacubes du jeu.')}</p>
@@ -114,6 +129,8 @@
   .crumbs a { color: var(--text-2); }
   h1 { font-size: 2.2rem; margin: .2rem 0 .1rem; }
   .alt { color: var(--muted); margin: 0 0 .6rem; }
+  .story { color: var(--text); max-width: 85ch; line-height: 1.6; margin: .3rem 0; }
+  .src { font-size: .78rem; color: var(--muted); margin: .2rem 0 0; }
   .desc { color: var(--text-2); max-width: 85ch; white-space: pre-line; line-height: 1.55; }
   .lead { color: var(--text-2); max-width: 85ch; }
   .facts { display: flex; flex-wrap: wrap; gap: .4rem 2rem; margin: .8rem 0 1rem; padding: 0; list-style: none; }
