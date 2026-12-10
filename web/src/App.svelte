@@ -16,6 +16,7 @@
   import Sets from './components/Sets.svelte';
   import Las from './components/Las.svelte';
   import PatchNotes from './components/PatchNotes.svelte';
+  import Instances from './components/Instances.svelte';
   import NewsRail from './components/NewsRail.svelte';
   import { meta } from './lib/data.js';
   import { nm } from './lib/state.svelte.js';
@@ -234,6 +235,8 @@
     <Las />
   {:else if type === 'search'}
     {#key app.route.query.get('q')}<SearchPage />{/key}
+  {:else if type === 'dungeons' || type === 'adventures' || type === 'shiphands' || type === 'raids'}
+    {#key type + (parts[1] || '')}<Instances route={type} slug={parts[1] || null} />{/key}
   {:else if type === 'patchnotes'}
     <PatchNotes />
   {:else if type === 'media'}

@@ -8,6 +8,8 @@ and writes what the page needs:
 
   data/encounters/index.json   {English creature name, lower case: [[instance slug, encounter id], ...]}
   data/encounters/<slug>.json  {slug, n, encounters: {id: {...}}}
+  data/encounters/instances.json  dungeons, adventures, shiphands and raids with their bosses and the lore
+                                  (datacubes found in the instance's zones), for the #/dungeons ... pages
 
 This is how the private server runs the fight, not the original game. Spells and creatures become references to
 their Datacube pages (Spell4 ID -> Jabbithole spells.game_id; Creature2 name -> Jabbithole creature name), with
@@ -70,6 +72,15 @@ class Names:
         s.langs = {'n': wslang.read(a.en), 'nd': wslang.read(a.de)}
         if a.fr and os.path.exists(a.fr):
             s.langs['nf'] = wslang.read(a.fr)
+        s.datacube_page = {}
+        for jid, gid in db.execute('select id, game_id from datacubes where game_id is not null'):
+            try:
+                s.datacube_page.setdefault(int(gid), int(jid))
+            except (TypeError, ValueError):
+                pass
+        s.datacubes = rows(a.client_json, 'Datacube')
+        s.mgm = rows(a.client_json, 'MatchingGameMap')
+        s.wz = rows(a.client_json, 'WorldZone')
         s.spell4 = rows(a.client_json, 'Spell4')
         s.base = rows(a.client_json, 'Spell4Base')
         s.c2 = rows(a.client_json, 'Creature2')
@@ -110,6 +121,51 @@ class Names:
         if pages:
             r['id'] = pages[0]
         return r
+
+
+def instance_names(names, inst):
+    """the instance's name in all languages: a MatchingGameMap or WorldZone row of the instance whose English
+    name is the research name"""
+    out = {'n': inst.get('name') or inst['slug']}
+    if not names.ok:
+        return out
+    want = out['n'].strip().lower()
+    for table, ids in ((names.mgm, inst.get('matching_game_map_ids') or []), (names.wz, inst.get('zone_ids') or [])):
+        for i in ids:
+            r = table.get(i) or {}
+            for k, v in r.items():
+                if k.startswith('localizedTextId') and isinstance(v, int) and v:
+                    t = names.texts(v)
+                    if (t.get('n') or '').strip().lower() == want:
+                        return {**out, **t}
+    return out
+
+
+def lore(names, inst):
+    """datacubes, tales and journal entries the client places in the instance's zones"""
+    zones = {z for z in inst.get('zone_ids') or [] if z}
+    if not names.ok or not zones:
+        return []
+    out = []
+    for i, c in sorted(names.datacubes.items()):
+        if c.get('worldZoneId') not in zones:
+            continue
+        t = names.texts(c.get('localizedTextIdTitle'))
+        if not t.get('n'):
+            continue
+        r = {'t': 'datacubes', **t, 'k': c.get('datacubeTypeEnum')}
+        if i in names.datacube_page:
+            r['id'] = names.datacube_page[i]
+        body = {k: names.texts(c.get(f'localizedTextIdText{j:02d}')).get(k) for k in names.langs for j in (0,)}
+        for k, v in body.items():
+            if v:
+                v = re.sub(r'<[^>]+>', '', v).strip()
+                r['x' + k[1:]] = v[:420] + ('…' if len(v) > 420 else '')
+        out.append(r)
+    return out
+
+
+KINDS = ('dungeon', 'adventure', 'expedition', 'raid')
 
 
 def per_diff(v, f):
@@ -269,6 +325,7 @@ def main():
     out = os.path.join(a.data, 'encounters')
     os.makedirs(out, exist_ok=True)
     index = collections.defaultdict(list)
+    catalog = []
     count = mods = 0
     files = sorted(glob.glob(os.path.join(a.bezgelor, 'apps', 'bezgelor_data', 'priv', 'data', 'instances', '*.json')))
     for f in files:
@@ -294,10 +351,33 @@ def main():
             for k in sorted(keys):
                 if [inst['slug'], e['id']] not in index[k]:
                     index[k].append([inst['slug'], e['id']])
+        if inst.get('kind') in KINDS:
+            lvl = inst.get('level') or {}
+            gs = inst.get('group_size')
+            bosses = []
+            for e in inst.get('encounters') or []:
+                nm_ = re.sub(r'\s*\(.*?\)\s*$', '', e.get('name') or e['id'])
+                cids = e.get('creature_id')
+                cids = cids if isinstance(cids, dict) else {'normal': cids} if cids else {}
+                ref = next((names.creature(v, nm_) for v in cids.values() if v), None) or {'t': 'creatures', 'n': nm_}
+                if not ref.get('id') and names.creature_pages.get(nm_.strip().lower()):
+                    ref['id'] = names.creature_pages[nm_.strip().lower()][0]
+                bosses.append({k: v for k, v in {'e': e['id'], 'role': e.get('role'), 'ref': ref, 'fight': e['id'] in encs,
+                                                 'opt': '(optional' in (e.get('name') or '')}.items() if v not in (None, False)})
+            catalog.append({k: v for k, v in {
+                'slug': inst['slug'], 'kind': inst['kind'], **instance_names(names, inst),
+                'lvl': lvl.get('normal_creature_level') or lvl.get('queue_min'), 'vlvl': lvl.get('veteran_creature_level'),
+                'size': gs.get('max') if isinstance(gs, dict) else gs, 'vet': 'veteran' in (inst.get('difficulties') or {}),
+                'min': inst.get('expected_completion_minutes'),
+                'bosses': bosses, 'lore': lore(names, inst)[:60]}.items() if v not in (None, [], False)})
         if encs:
             doc = {'slug': inst['slug'], 'n': inst.get('name'), 'kind': inst.get('kind'), 'encounters': encs}
             with open(os.path.join(out, inst['slug'] + '.json'), 'w', encoding='utf-8') as fh:
                 json.dump(doc, fh, ensure_ascii=False, separators=(',', ':'))
+    catalog.sort(key=lambda x: (KINDS.index(x['kind']), x.get('lvl') or 0, x['n']))
+    with open(os.path.join(out, 'instances.json'), 'w', encoding='utf-8') as fh:
+        json.dump(catalog, fh, ensure_ascii=False, separators=(',', ':'))
+    print(f'  instances: {len(catalog)}, {sum(len(x.get("lore", [])) for x in catalog)} lore entries', flush=True)
     with open(os.path.join(out, 'index.json'), 'w', encoding='utf-8') as fh:
         json.dump(index, fh, separators=(',', ':'))
     print(f'  encounters: {count} ({mods} with their own server code), {len(index)} creature names', flush=True)
