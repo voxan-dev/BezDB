@@ -82,7 +82,16 @@
       geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
       geo.setIndex(idx);
       geo.computeVertexNormals();
-      return { geo, mats };
+      // long axis: from the grip (the model's origin) to the farthest drawn point (blade or barrel tip)
+      const dir = new THREE.Vector3();
+      let far = 0;
+      for (const k of idx) {
+        const x = pos[3 * k], y = pos[3 * k + 1], z = pos[3 * k + 2], d2 = x * x + y * y + z * z;
+        if (d2 > far) { far = d2; dir.set(x, y, z); }
+      }
+      const len = Math.sqrt(far);
+      if (far) dir.normalize(); else dir.set(0, 0, 1);
+      return { geo, mats, dir, len };
     })());
     return wCache.get(id);
   }
@@ -96,6 +105,8 @@
         const m = new THREE.Mesh(w.geo, w.mats);
         m.matrixAutoUpdate = false;
         m.userData.bone = bone;
+        m.userData.dir = w.dir;
+        m.userData.len = w.len;
         wroot.add(m);
       }
     }
@@ -108,10 +119,34 @@
     const G = boneWorld(d.body.skel, stand ? 's' : 'd', bodyType);
     const o = d.body.skel[0].o;
     const back = o ? new THREE.Matrix4().makeTranslation(-o[0], -o[1], -o[2]) : new THREE.Matrix4();
+    // the stand pose has open hands. Small weapons (pistols, claws, knives) hang from the hand, tip down
+    // and a little forward, turned only as far as needed from the hand's frame. Long ones (two-handed
+    // swords, heavy guns) go on the back like a sheathed weapon in game: diagonal, grip over the right
+    // shoulder (the body has no sheath bones; neck and spine give the place)
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    const box = bodyBox?.box;
+    const height = box ? box.max.y - box.min.y : 2;
+    const at = (id) => { const k = d.body.skel.findIndex((b) => b.id === id); return k < 0 ? null : new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(back).multiply(G[k])); };
     for (const m of wroot.children) {
       const i = d.body.skel.findIndex((b) => b.id === m.userData.bone);
       m.visible = i >= 0;
-      if (i >= 0) m.matrix.copy(back).multiply(G[i]);
+      if (i < 0) continue;
+      new THREE.Matrix4().copy(back).multiply(G[i]).decompose(p, q, sc);
+      const L = (m.userData.len || 1) * sc.x;
+      const neck = at(62), spine = at(1);
+      if (L > height * 0.42 && neck && spine && box) {
+        if (m.userData.bone !== HAND_RT) { m.visible = false; continue; }
+        const tip = new THREE.Vector3(0.42, -1, 0).normalize();   // towards the left hip (model faces +z)
+        const mid = neck.clone().lerp(spine, 0.45);
+        mid.z = box.min.z - height * 0.06;
+        const rot = new THREE.Quaternion().setFromUnitVectors(m.userData.dir, tip);
+        m.matrix.compose(mid.addScaledVector(tip, -L * 0.45), rot, sc);
+        continue;
+      }
+      const v = Math.min(L * 0.96, Math.max(p.y - (box?.min.y ?? 0), 0.05) * 0.92);
+      const down = new THREE.Vector3(0, -v, Math.max(Math.sqrt(Math.max(L * L - v * v, 0)), L * 0.28)).normalize();
+      const turn = new THREE.Quaternion().setFromUnitVectors(m.userData.dir.clone().applyQuaternion(q), down);
+      m.matrix.compose(p, turn.multiply(q), sc);
     }
   }
 
@@ -429,6 +464,7 @@
       bodyBox = { key: docKey, box };
       frame('body');
     }
+    placeWeapon();
     status = '';
   }
 
