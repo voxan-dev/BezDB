@@ -280,6 +280,28 @@ def main():
                 row[k] = v
         per_slot[key].append(row)
 
+    # weapons held in both hands (pistols, claws …): their ItemDisplay has a left-hand model too.
+    # Display as in build_models.gear_displays: Item2.itemDisplayId, else ItemDisplaySourceEntry
+    disp = {r['ID']: r for r in rows(c, 'ItemDisplay')}
+    if disp and per_slot.get('weapon'):
+        source = {}
+        for r in rows(c, 'ItemDisplaySourceEntry'):
+            source.setdefault((r['itemSourceId'], r['item2TypeId']), []).append(r)
+        it2 = {r['ID']: r for r in rows(c, 'Item2')}
+        for r in per_slot['weapon']:
+            it = it2.get(r['id'])
+            if not it:
+                continue
+            d = it['itemDisplayId']
+            if not d:
+                cand = source.get((it.get('itemSourceId'), it['item2TypeId']), [])
+                lvl = it.get('powerLevel') or it.get('requiredItemLevel') or 0
+                cand = sorted(cand, key=lambda x: (not (x['itemMinLevel'] <= lvl <= x['itemMaxLevel']), x['ID']))
+                d = next((x['itemDisplayId'] for x in cand if x['itemDisplayId']), 0)
+            if (disp.get(d) or {}).get('objectModelL'):
+                r['wl'] = 1
+        print('gear: two-handed displays for', sum(1 for r in per_slot['weapon'] if r.get('wl')), 'weapons')
+
     # fixed drops: where an item comes from a boss rather than as a random world drop. A creature counts
     # when it is a group boss (rank >= 4 and elite >= 1, not rank 6 = objects) or was seen dropping the
     # item at least 20 times; those creatures must make up at least half of all sightings (Jabbithole c).
