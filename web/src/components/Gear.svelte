@@ -47,8 +47,11 @@
   }
   function tipOff() { tipTok++; ptip = null; }       // item id -> source letters (items/list.json, loaded on first use)
   $effect(() => {
-    if (fil.src && !srcMap) dbList('items').then((rows) => (srcMap = new Map(rows.map((r) => [r.id, r.src || ''])))).catch(() => (srcMap = new Map()));
+    if (fil.src && fil.src !== 'fix' && !srcMap) dbList('items').then((rows) => (srcMap = new Map(rows.map((r) => [r.id, r.src || ''])))).catch(() => (srcMap = new Map()));
   });
+  // fixed drop (boss / named creature): "Creature (Zone)", all languages for the search
+  const dropText = (x) => (x.dr || []).map((c) => `${c.n || ''} ${c.nd || ''} ${c.nf || ''} ${c.z?.n || ''} ${c.z?.nd || ''} ${c.z?.nf || ''}`).join(' ');
+  const dropLine = (x) => x.dr.map((c) => nm(c) + (nm(c.z) ? ' (' + nm(c.z) + ')' : '')).join(', ');
   const num0 = (v) => (v === '' || v == null ? null : Number(v));
   function passFil(x) {
     const il0 = num0(fil.il0), il1 = num0(fil.il1), rl0 = num0(fil.rl0), rl1 = num0(fil.rl1);
@@ -57,6 +60,7 @@
     if (rl0 != null && (x.rl || 0) < rl0) return false;
     if (rl1 != null && (x.rl || 0) > rl1) return false;
     if (fil.q !== '' && x.q !== Number(fil.q)) return false;
+    if (fil.src === 'fix') return !!x.dr;
     if (fil.src && srcMap && !(srcMap.get(x.id) || '').includes(fil.src)) return false;
     return true;
   }
@@ -142,7 +146,7 @@
   const list = $derived.by(() => {
     if (!picker || !meta) return [];
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const match = (x) => !words.length || words.every((w) => `${x.n} ${x.nd || ''} ${x.nf || ''}`.toLowerCase().includes(w));
+    const match = (x) => !words.length || words.every((w) => `${x.n} ${x.nd || ''} ${x.nf || ''} ${dropText(x)}`.toLowerCase().includes(w));
     if (picker.rune != null) {
       const el = runeSlots(items[picker.slot])[picker.rune];
       return (runes || []).filter((r) => runeFits(r, el) && r.q >= minQ && passFil(r) && match(r) && (!onlyWearable || (wearable(r, b, null) && (r.pl || 0) <= (items[picker.slot]?.pl || 0))));
@@ -370,7 +374,7 @@
           <div class="fg"><div class="rng"><input type="number" min="0" bind:value={fil.il0} /><span>-</span><input type="number" min="0" bind:value={fil.il1} /></div><small>{tx('Gegenstandsstufe', 'Item level', 'Niveau d’objet')}</small></div>
           <div class="fg"><div class="rng"><input type="number" min="0" max="50" bind:value={fil.rl0} /><span>-</span><input type="number" min="0" max="50" bind:value={fil.rl1} /></div><small>{tx('Benötigte Stufe', 'Required level', 'Niveau requis')}</small></div>
           <div class="fg"><select bind:value={fil.q}><option value=""></option>{#each [1, 2, 3, 4, 5, 6, 7] as qq}<option value={String(qq)}>{QUALITY[qq][app.lang] || QUALITY[qq].en}</option>{/each}</select><small>{tx('Qualität', 'Quality', 'Qualité')}</small></div>
-          <div class="fg"><select bind:value={fil.src}><option value=""></option>{#each Object.entries(SOURCES) as [k, v]}<option value={k}>{v[app.lang] || v.en}</option>{/each}</select><small>{tx('Quelle', 'Source', 'Source')}{fil.src && !srcMap ? ' …' : ''}</small></div>
+          <div class="fg"><select bind:value={fil.src}><option value=""></option>{#each Object.entries(SOURCES) as [k, v]}<option value={k}>{v[app.lang] || v.en}</option>{/each}<option value="fix">{tx('Fester Drop (Boss)', 'Fixed drop (boss)', 'Butin fixe (boss)')}</option></select><small>{tx('Quelle', 'Source', 'Source')}{fil.src && !srcMap ? ' …' : ''}</small></div>
           {#if fil.il0 !== '' || fil.il1 !== '' || fil.rl0 !== '' || fil.rl1 !== '' || fil.q !== '' || fil.src}<button class="btn" onclick={() => (fil = { il0: '', il1: '', rl0: '', rl1: '', q: '', src: '' })}>{tx('Zurücksetzen', 'Reset', 'Réinitialiser')}</button>{/if}
         </div>
         <div class="pl">
@@ -381,8 +385,9 @@
               <Icon name={x.i} size={34} q={x.q} />
               <span class="pn"><span class="q{x.q}">{nm(x)}</span>
                 <small class="muted">{tx('GS', 'iLvl', 'NO')} {x.pl}{x.rl ? ' · ' + tx('Stufe', 'Lvl', 'Niv.') + ' ' + x.rl : ''}{x.rs ? ' · ' + x.rs + ' ' + tx('Runen', 'runes', 'runes') : ''}{x.s ? ' · ' + nm(meta.sets[x.s]) + ' (' + x.sp + ')' : ''}</small>
-                <small class="st">{short(x)}</small></span>
-              <a class="lnk" href="#/items/{x.id}" target="_blank" rel="noopener" onclick={(e) => e.stopPropagation()} title={tx('Item-Seite', 'Item page', 'Page de l’objet')}>↗</a>
+                <small class="st">{short(x)}</small>
+                {#if x.dr}<small class="dr">{tx('Drop', 'Drop', 'Butin')}: {dropLine(x)}</small>{/if}</span>
+              <a class="lnk" href="#/items/{x.id}" target="_blank" rel="noopener" onclick={(e) => e.stopPropagation()} onmouseenter={tipOff} title={tx('Item-Seite in neuem Tab', 'Item page in new tab', 'Page de l’objet (nouvel onglet)')}>{tx('Itemseite', 'Item page', 'Fiche')} ↗</a>
             </button>
           {/each}
           {#if list.length > shown}<button class="btn more" onclick={() => (shown += 100)}>{tx('Mehr', 'More', 'Plus')} ({list.length - shown})</button>{/if}
@@ -494,7 +499,9 @@
   .pn { display: grid; flex: 1; min-width: 0; }
   .pn small { font-size: .75rem; }
   .st { color: #5fb8d0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lnk { color: var(--muted); padding: .2rem .4rem; }
+  .lnk { flex: none; align-self: center; color: var(--accent); font-size: .75rem; white-space: nowrap; padding: .2rem .5rem; border: 1px solid var(--line); border-radius: var(--r); text-decoration: none; }
+  .lnk:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .pn .dr { color: var(--warm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .more { margin: .5rem auto; display: block; }
 
   @media (max-width: 980px) {

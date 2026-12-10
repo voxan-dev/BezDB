@@ -280,6 +280,49 @@ def main():
                 row[k] = v
         per_slot[key].append(row)
 
+    # fixed drops: where an item comes from a boss rather than as a random world drop. A creature counts
+    # when it is a group boss (rank >= 4 and elite >= 1, not rank 6 = objects) or was seen dropping the
+    # item at least 20 times; those creatures must make up at least half of all sightings (Jabbithole c).
+    # Item detail drops -> creature zone -> zone name; the picker lists it and searches by it.
+    want = {r['id'] for items in per_slot.values() for r in items}
+    cre_l = json.load(open(os.path.join(a.data, 'creatures', 'list.json'), encoding='utf-8'))
+    cc = {k: i for i, k in enumerate(cre_l['cols'])}
+    cre = {r[cc['id']]: (r[cc['zone']], r[cc['rank']] or 0, r[cc['elite']] or 0) for r in cre_l['rows']}
+    zon_l = json.load(open(os.path.join(a.data, 'zones', 'list.json'), encoding='utf-8'))
+    zc = {k: i for i, k in enumerate(zon_l['cols'])}
+    zn = {r[zc['id']]: {k: r[zc[k]] for k in ('n', 'nd', 'nf') if k in zc and r[zc[k]]} for r in zon_l['rows']}
+    drops = {}
+    idir = os.path.join(a.data, 'items')
+    for f in os.listdir(idir):
+        if f[:-5].isdigit():
+            for k, d in json.load(open(os.path.join(idir, f), encoding='utf-8')).items():
+                if int(k) in want and d.get('drops'):
+                    drops[int(k)] = d['drops']
+
+    def boss(c):
+        z, rank, elite = cre.get(c['id'], (None, 0, 0))
+        if 'loot unit' in (c.get('n') or '').lower():
+            return False
+        return (rank >= 4 and rank != 6 and elite >= 1) or (c.get('c') or 0) >= 20
+
+    for items in per_slot.values():
+        for r in items:
+            ds = drops.get(r['id']) or []
+            total = sum(c.get('c') or 1 for c in ds)
+            bs = sorted((c for c in ds if boss(c)), key=lambda c: -(c.get('c') or 1))
+            if not bs or sum(c.get('c') or 1 for c in bs) * 2 < total:
+                continue
+            out_, seen = [], set()
+            for cr in bs:
+                z = zn.get(cre.get(cr['id'], (None,))[0]) or {}
+                key = (cr.get('n'), z.get('n'))
+                if key in seen:
+                    continue
+                seen.add(key)
+                out_.append(dict({k: cr[k] for k in ('n', 'nd', 'nf') if cr.get(k)}, id=cr['id'], z=z))
+            r['dr'] = out_[:3]
+    print('gear: fixed drops for', sum(1 for items in per_slot.values() for r in items if r.get('dr')), 'items')
+
     for k, items in per_slot.items():
         items.sort(key=lambda r: (-r['pl'], -r['q'], r['n'] or ''))
         json.dump(items, open(os.path.join(out, f'slot-{k}.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
