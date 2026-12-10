@@ -15,6 +15,7 @@
   import ItemTooltip from './ItemTooltip.svelte';
   import SpellDamage from './SpellDamage.svelte';
   import CreatureDamage from './CreatureDamage.svelte';
+  import BezgelorFight from './BezgelorFight.svelte';
 
   let { type, id } = $props();
   const T = TYPES[type];
@@ -279,7 +280,7 @@
           </section>
         {/each}
         {#if type === 'spells' && d.fx}<SpellDamage fx={d.fx} casters={d.creatures || []} />{/if}
-        {#if type === 'creatures'}<CreatureDamage {d} />{/if}
+        {#if type === 'creatures'}{#key id}<BezgelorFight {d} />{/key}<CreatureDamage {d} />{/if}
         {#each sections as [k, label]}
           <section class="card">
             <h2>{L(label)} <span class="n">{num(d[k + 'N'] || d[k].length)}</span></h2>
