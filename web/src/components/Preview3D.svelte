@@ -10,7 +10,8 @@
   import { decodeTex } from '../lib/wstex.js';
   import { app } from '../lib/state.svelte.js';
 
-  let { race, gender, labels, face = {}, outfit = null, compact = false } = $props();  // compact: no buttons/hint (equipper)
+  let { race, gender, labels, face = {}, outfit = null, items = null, compact = false } = $props();  // compact: no buttons/hint (equipper)
+  // items: equipped item ids (equipper): their armor is shown instead of a creation outfit
   //  // outfit: [classId, gear set 0-2]
   const de = $derived(app.lang === 'de');
 
@@ -41,6 +42,18 @@
     const d = await (await fetch(`${D}models/${entry.file}.json`)).json();
     doc = d; docKey = key;
     return d;
+  }
+  // armor of all armor items: <race>-<sex>-gear.json (displays + parts) and item id -> ItemDisplay id
+  let gearDoc = null, gearKey = '', itemDisp = null;
+  async function getGear(r, g) {
+    const key = `${r}-${g}`;
+    if (key === gearKey && gearDoc) return gearDoc;
+    const entry = (await getIndex()).find((e) => e.race === r && e.sex === g);
+    if (!entry) return null;
+    if (!itemDisp) itemDisp = fetch(D + 'models/itemdisp.json').then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
+    const [gd] = await Promise.all([fetch(`${D}models/${entry.file}-gear.json`).then((x) => (x.ok ? x.json() : null)).catch(() => null), itemDisp]);
+    gearDoc = gd; gearKey = key;
+    return gd;
   }
   function getGeo(meta) {
     if (!geoCache.has(meta.file)) {
@@ -244,17 +257,32 @@
     for (const [k, v] of Object.entries(labels || {})) sel[+k] = v;
     const looks = pick(d, sel);
     // creation outfit of the chosen class and gear set (CharacterCreationArmorSet)
-    const armorIds = (outfit && d.armor?.[outfit[0]]?.[outfit[1]]) || [];
-    const armor = armorIds.map((id) => ({ slot: 'armor', id, e: d.displays[id] })).filter((x) => x.e);
+    let armor, P = d.parts;
+    if (items) {
+      // equipped items: their ItemDisplay from the gear file
+      const g = await getGear(race, gender);
+      if (my !== token) return;
+      const map = g ? await itemDisp : {};
+      armor = g ? [...new Set(items.map((id) => map[id]?.[0]).filter(Boolean))].map((id) => ({ slot: 'armor', id, e: g.displays[id] })).filter((x) => x.e) : [];
+      if (g) {
+        P = { ...d.parts, ...g.parts };
+        // underwear where legs or chest are empty (skin layers, like the game)
+        const has = new Set(items.map((id) => map[id]?.[1]));
+        for (const [slot, id] of Object.entries(g.naked || {})) if (!has.has(slot) && g.displays[id]) looks.push({ slot: 'under', id, e: g.displays[id] });
+      }
+    } else {
+      const armorIds = (outfit && d.armor?.[outfit[0]]?.[outfit[1]]) || [];
+      armor = armorIds.map((id) => ({ slot: 'armor', id, e: d.displays[id] })).filter((x) => x.e);
+    }
     const chosen = [...looks, ...armor];
     bodyType = chosen.find((c) => c.e.pose)?.e.pose || null;
     const meshes = new Set(chosen.flatMap((c) => c.e.mesh || []));
     // the body's own ears or horns (body parts 11/12 ears, 96 Draken horns) give way to the
     // ear/horn model of slot 27, which carries the same body part ids
     // armor models likewise replace the body pieces they carry (torso, arms, legs, ...)
-    const hideParts = new Set(chosen.filter((c) => (c.slot === 27 || c.slot === 'armor') && c.e.m && d.parts[c.e.m])
-      .flatMap((c) => d.parts[c.e.m].subs.map((x) => x[3]).filter(Boolean)));
-    const parts = [d.body, ...chosen.filter((c) => c.e.m && d.parts[c.e.m]).map((c) => d.parts[c.e.m])];
+    const hideParts = new Set(chosen.filter((c) => (c.slot === 27 || c.slot === 'armor') && c.e.m && P[c.e.m])
+      .flatMap((c) => P[c.e.m].subs.map((x) => x[3]).filter(Boolean)));
+    const parts = [d.body, ...chosen.filter((c) => c.e.m && P[c.e.m]).map((c) => P[c.e.m])];
     const geos = await Promise.all(parts.map(getGeo));
     // skin atlas, layer by layer in slot order
     const order = (s) => { const i = SLOT_ORDER.indexOf(s); return i < 0 ? 99 : i; };
@@ -371,7 +399,7 @@
     return () => { ro.disconnect(); renderer.setAnimationLoop(null); renderer.dispose(); controls.dispose(); };
   });
 
-  $effect(() => { race; gender; JSON.stringify(labels); JSON.stringify(outfit); if (renderer) update(); });
+  $effect(() => { race; gender; JSON.stringify(labels); JSON.stringify(outfit); JSON.stringify(items); if (renderer) update(); });
   $effect(() => { stand; JSON.stringify(face); if (renderer) applyPose(); });
 </script>
 

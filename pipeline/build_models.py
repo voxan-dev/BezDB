@@ -2,6 +2,14 @@
 """Character models for the customizer's 3D preview.
 
 python3 build_models.py --client <unpacked client dir> --client-json <DB-json> --out out/models
+python3 build_models.py --index <ClientData.index> --unpack <unpack.py> --client-json <DB-json> --out out/models --gear
+
+--gear: instead of the customizer files, the armor of every armor item (chest, legs, head,
+shoulders, feet, hands) for every race and sex: <out>/<race>-<sex>-gear.json (displays + parts,
+same shape as the customizer file) and <out>/itemdisp.json (item id -> [ItemDisplay id, slot]). Reads the
+files straight from the archive. Thousands of models: --budget stops after that many seconds
+(exit code 3, progress kept in <out>/gearcache/), run again to go on; --only human-m limits it to
+one body.
 
 <unpacked client dir> must hold Art/Character/** and Art/Dev/DyeColor_Skin_Ramp.tex (bezgelor's
 tools/archive/unpack.py). For every playable race and sex writes <out>/<race>-<sex>.json and the
@@ -21,7 +29,7 @@ Skin textures: an ItemDisplay's skinColorMap (and skinMaskMap, the layer's blend
 regions, <name>.<ComponentRegion>.tex; the race's ComponentRegionRect layout says where each
 region goes in the 1024 x 1024 skin atlas that all of the character's meshes use.
 """
-import argparse, hashlib, json, os, shutil, struct, sys
+import argparse, hashlib, importlib.util, json, os, shutil, struct, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import m3skel  # noqa: E402
@@ -141,22 +149,74 @@ def write_geo(path, pos, uv, idx, skin=None):
     os.replace(path + '.tmp', path)
 
 
+ARMOR_SLOTS = {1: 'chest', 2: 'legs', 3: 'head', 4: 'shoulder', 5: 'feet', 6: 'hands'}  # ItemSlot ids
+
+
+def gear_displays(db):
+    """ItemDisplay ids of all armor items, and item id -> [display id, slot]. Items without their own
+    display take it from ItemDisplaySourceEntry (itemSourceId, item type, level range)."""
+    types = {r['ID']: r for r in table(db, 'Item2Type')}
+    source = {}
+    for r in table(db, 'ItemDisplaySourceEntry'):
+        source.setdefault((r['itemSourceId'], r['item2TypeId']), []).append(r)
+    ids, item = set(), {}
+    for it in table(db, 'Item2'):
+        slot = ARMOR_SLOTS.get(types.get(it['item2TypeId'], {}).get('itemSlotId'))
+        if not slot:
+            continue
+        d = it['itemDisplayId']
+        if not d:
+            rows = source.get((it.get('itemSourceId'), it['item2TypeId']), [])
+            lvl = it.get('powerLevel') or it.get('requiredItemLevel') or 0
+            rows = sorted(rows, key=lambda r: (not (r['itemMinLevel'] <= lvl <= r['itemMaxLevel']), r['ID']))
+            d = next((r['itemDisplayId'] for r in rows if r['itemDisplayId']), 0)
+        if d:
+            ids.add(d)
+            item[it['ID']] = [d, slot]
+    return ids, item
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--client', required=True)
+    ap.add_argument('--client', help='unpacked client folder (Art/Character, Art/Dev, Art/Item)')
+    ap.add_argument('--index', help='ClientData.index: read straight from the archive instead')
+    ap.add_argument('--unpack', help="bezgelor's tools/archive/unpack.py (with --index)")
     ap.add_argument('--client-json', required=True)
     ap.add_argument('--out', required=True)
+    ap.add_argument('--gear', action='store_true', help='armor of all armor items instead of the customizer files')
+    ap.add_argument('--only', help='one body, e.g. human-m')
+    ap.add_argument('--budget', type=float, default=0, help='--gear: stop after this many seconds (exit code 3)')
     a = ap.parse_args()
     db = a.client_json
     out = a.out
     for d in ('geo', 'tex'):
         os.makedirs(os.path.join(out, d), exist_ok=True)
+    t0 = time.time()
 
-    files = {}
-    for dp, _, fs in [w for r in ('Character', 'Dev', 'Item') for w in os.walk(os.path.join(a.client, 'Art', r))]:
-        for f in fs:
-            full = os.path.join(dp, f)
-            files[os.path.relpath(full, a.client).replace(os.sep, '\\').lower()] = full
+    # files: lower-case client path -> something readf() can read
+    if a.index:
+        spec = importlib.util.spec_from_file_location('unpack', a.unpack)
+        up = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(up)
+        archive = up.ArchiveData(up.archive_path_for(a.index))
+        files = {e.path.replace('/', '\\').lower(): e for e in up.Index(a.index).entries}
+
+        def readf(key):
+            return b''.join(up.file_data(archive, files[key]))
+    else:
+        files = {}
+        for dp, _, fs in [w for r in ('Character', 'Dev', 'Item') for w in os.walk(os.path.join(a.client, 'Art', r))]:
+            for f in fs:
+                full = os.path.join(dp, f)
+                files[os.path.relpath(full, a.client).replace(os.sep, '\\').lower()] = full
+
+        def readf(key):
+            with open(files[key], 'rb') as fh:
+                return fh.read()
+
+    def copyf(key, dst):
+        with open(dst, 'wb') as fh:
+            fh.write(readf(key))
 
     races = {r['ID']: r for r in table(db, 'Race')}
     regions = {r['ID']: r['EnumName'] for r in table(db, 'ComponentRegion')}
@@ -170,13 +230,20 @@ def main():
     pmap = table(db, 'CustomizationParameterMap')
     ramps = {r['ID']: r for r in table(db, 'DyeColorRamp')}
     ramp_src = files.get('art\\dev\\dyecolor_skin_ramp.tex')
-    if ramp_src:  # one row per DyeColorRamp.rampIndex, 256 shades
-        shutil.copyfile(ramp_src, os.path.join(out, 'tex', 'dyeramp-skin.tex'))
+    if ramp_src and not a.gear:  # one row per DyeColorRamp.rampIndex, 256 shades
+        copyf('art\\dev\\dyecolor_skin_ramp.tex', os.path.join(out, 'tex', 'dyeramp-skin.tex'))
     cc = table(db, 'CharacterCustomization')
     armor_sets = table(db, 'CharacterCreationArmorSet')
     combos = sorted({(r['raceId'], r['gender']) for r in cc if r['raceId'] in races and r['gender'] in (0, 1)})
 
     geo_done, tex_done = {}, {}
+    gear_ids, itemdisp = set(), {}
+    if a.gear:
+        gear_ids, itemdisp = gear_displays(db)
+        with open(os.path.join(out, 'itemdisp.json'), 'w', encoding='utf-8') as fh:
+            json.dump(itemdisp, fh, separators=(',', ':'))
+        os.makedirs(os.path.join(out, 'gearcache'), exist_ok=True)
+    stopped = False
     problems = []
 
     body_ids = {}
@@ -193,7 +260,7 @@ def main():
             if c in files:
                 if c not in geo_done:
                     try:
-                        data = open(files[c], 'rb').read()
+                        data = readf(c)
                         meta, pos, uv, idx, skin = parse_m3(data)
                         if body is None:
                             meta['skel'] = m3skel.skeleton(data)
@@ -228,13 +295,18 @@ def main():
             name = hashlib.md5(key.encode()).hexdigest()[:12]
             dst = os.path.join(out, 'tex', name + '.tex')
             if not os.path.exists(dst):
-                shutil.copyfile(files[key], dst)
+                copyf(key, dst)
             tex_done[key] = name
         return tex_done[key]
 
     index = []
     for race_id, sex in combos:
         race = races[race_id]
+        name = '%s-%s' % (race['enumName'].lower(), SEX[sex])
+        if a.only and a.only != name:
+            continue
+        if a.gear and os.path.exists(os.path.join(out, name + '-gear.json')):
+            continue
         body_path = race['femaleAssetPath' if sex else 'maleAssetPath']
         if not body_path:
             continue
@@ -295,6 +367,52 @@ def main():
                     e['ramp'] = ramp['rampIndex']
             return e
 
+        if a.gear:
+            # resumable: the part metas built so far (geometry files exist already)
+            cpath = os.path.join(out, 'gearcache', name + '.json')
+            cache = json.load(open(cpath, encoding='utf-8')) if os.path.exists(cpath) else {'geo': {}, 'disp': {}}
+            for k, v in cache['geo'].items():
+                geo_done.setdefault(k, v)
+            gdisp = {int(k): v for k, v in cache['disp'].items()}
+            for i in sorted(gear_ids):
+                if i in gdisp or i not in displays:
+                    continue
+                if a.budget and time.time() - t0 > a.budget:
+                    stopped = True
+                    break
+                e = build(i)
+                if e.get('m') or e.get('atex') or e.get('tex'):
+                    e['slot'] = 'armor'
+                    gdisp[i] = e
+                else:
+                    gdisp[i] = None
+            used = {e['m'] for e in gdisp.values() if e and e.get('m')}
+            cache = {'geo': {k: v for k, v in geo_done.items() if v and v['file'] in used and k != body['path']},
+                     'disp': gdisp}
+            with open(cpath, 'w', encoding='utf-8') as fh:
+                json.dump(cache, fh, separators=(',', ':'))
+            if stopped:
+                print(name, 'gear: %d of %d displays so far' % (len(gdisp), len(gear_ids)))
+                break
+            gparts = {v['file']: v for v in cache['geo'].values()}
+            doc = {'displays': {i: e for i, e in gdisp.items() if e}, 'parts': gparts}
+            # underwear for an empty legs / chest slot: OUTFIT_NAKED_Pants (Human M), OUTFIT_NAKED_Chest (Aurin F), skin layers
+            tag = '(%s %s)' % (race['enumName'].lower(), 'mf'[sex])
+            naked = {}
+            for i, it in displays.items():
+                dsc = str(it.get('description', '')).lower()
+                for kind, slot in (('outfit_naked_pants', 'legs'), ('outfit_naked_chest', 'chest')):
+                    if dsc.startswith(kind) and dsc.endswith(tag) and slot not in naked:
+                        e = build(i)
+                        if e.get('tex'):
+                            e['slot'] = 'under'
+                            doc['displays'][i] = e
+                            naked[slot] = i
+            doc['naked'] = naked
+            with open(os.path.join(out, name + '-gear.json'), 'w', encoding='utf-8') as fh:
+                json.dump(doc, fh, separators=(',', ':'))
+            print(name, 'gear: displays', len(doc['displays']), 'parts', len(gparts))
+            continue
         for r in rows:
             i = r['itemDisplayId']
             if i in disp or i not in displays:
@@ -334,11 +452,15 @@ def main():
             'rows': [[r['itemSlotId'], r['itemDisplayId'], r['characterCustomizationLabelId00'], r['value00'],
                       r['characterCustomizationLabelId01'], r['value01']] for r in rows],
         }
-        name = '%s-%s' % (race['enumName'].lower(), SEX[sex])
         with open(os.path.join(out, name + '.json'), 'w', encoding='utf-8') as fh:
             json.dump(doc, fh, separators=(',', ':'))
         index.append({'race': race_id, 'sex': sex, 'file': name})
         print(name, 'parts', len(parts), 'displays', len(disp))
+    if a.gear:
+        print('gear: %d geometry files, %d textures this run, %.0f s' % (sum(1 for v in geo_done.values() if v), len(tex_done), time.time() - t0))
+        for p in sorted(set(problems))[:20]:
+            print('  ', p)
+        return 3 if stopped else 0
     with open(os.path.join(out, 'index.json'), 'w', encoding='utf-8') as fh:
         json.dump(index, fh)
     print('models: %d geometry files, %d textures' % (sum(1 for v in geo_done.values() if v), len(tex_done)))
