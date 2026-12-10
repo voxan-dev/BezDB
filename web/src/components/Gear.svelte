@@ -1,4 +1,5 @@
 <script>
+  import { D } from '../lib/base.js';
   // Character equipper (#/gear): pick race, class and level, put gear and runes into the slots of the game's
   // character window and read the sheet. Up to 10 builds are kept in this browser; a build can be shared as a link.
   import { app, nm } from '../lib/state.svelte.js';
@@ -29,8 +30,24 @@
   let open = $state({});          // collapsed stat groups
 
   function blank(name) {
-    return { name: name || tx('Neues Set', 'New set', 'Nouvel ensemble'), cls: 1, race: 1, fac: 167, lvl: 50, items: {}, runes: {} };
+    return { name: name || tx('Neues Set', 'New set', 'Nouvel ensemble'), cls: 1, race: 1, fac: 167, sex: 0, lvl: 50, items: {}, runes: {} };
   }
+
+  // 3D preview: body of race + gender with the default look, class starter outfit (CharacterCreationArmorSet)
+  const preview = import('./Preview3D.svelte');
+  let looks = $state(null);
+  fetch(`${D}data/customizer.json`).then((r) => r.json()).then((d) => (looks = d)).catch(() => {});
+  const labels = $derived.by(() => {
+    const o = looks?.options[`${b.race}-${b.sex || 0}`] || {};
+    const out = {};
+    for (const [l, vals] of Object.entries(o)) {
+      const lab = looks.labels[l];
+      if (!lab || +l === 26 || +l === 27 || (lab.faction && lab.faction !== b.fac)) continue;
+      out[l] = vals[0];
+    }
+    return out;
+  });
+  const sexes = $derived(looks ? [0, 1].filter((g) => looks.options[`${b.race}-${g}`]) : [0, 1]);
 
   gearMeta().then(async (m) => {
     meta = m;
@@ -63,21 +80,19 @@
   const sh = $derived(meta && tot ? sheet(meta, tot.props, b.lvl) : null);
   const ids = $derived([...Object.values(items).map((x) => x.id), ...Object.values(runeMap).flat().filter(Boolean).map((r) => r.id)]);
 
-  // valid race / class / faction combinations (CharacterCreation)
-  const facsFor = (r, c) => Object.entries(r?.fac || {}).filter(([, cl]) => cl.includes(c)).map(([f]) => Number(f));
-  const classesFor = (r) => meta?.classes.filter((c) => facsFor(r, c.id).length) || [];
-  function setRace(id) {
-    b.race = id;
-    const r = meta.races.find((x) => x.id === id);
-    if (!facsFor(r, b.cls).length) b.cls = classesFor(r)[0]?.id;
-    const f = facsFor(r, b.cls);
-    if (!f.includes(b.fac)) b.fac = f[0];
+  // valid race / class / faction combinations (CharacterCreation). Faction follows from the race:
+  // Humans are Exiles, Dominion humans are Cassians, so the race list holds one entry per race + faction.
+  const peoples = $derived(meta ? meta.races.flatMap((r) => Object.keys(r.fac || {}).map((f) => ({ r, fac: Number(f) }))) : []);
+  const pkey = (rid, fac) => `${rid}:${fac}`;
+  const peopleName = (p) => (p.r.id === 1 && p.fac === 166 ? tx('Cassianer', 'Cassian', 'Cassien') : nm(p.r));
+  const classesFor = (r, fac) => meta?.classes.filter((c) => (r?.fac?.[fac] || []).includes(c.id)) || [];
+  function setPeople(key) {
+    const [rid, fac] = key.split(':').map(Number);
+    b.race = rid; b.fac = fac;
+    const r = meta.races.find((x) => x.id === rid);
+    if (!classesFor(r, fac).some((c) => c.id === b.cls)) b.cls = classesFor(r, fac)[0]?.id;
   }
-  function setClass(id) {
-    b.cls = id;
-    const f = facsFor(race, id);
-    if (!f.includes(b.fac)) b.fac = f[0];
-  }
+  const setClass = (id) => (b.cls = id);
 
   // ---- picking ----
   async function pick(slot) {
@@ -188,21 +203,21 @@
     <div class="win">
       <div class="whead">
         <label class="f"><span>{tx('Volk', 'Race', 'Race')}</span>
-          <select value={b.race} onchange={(e) => setRace(Number(e.currentTarget.value))}>
-            {#each meta.races as r}<option value={r.id}>{nm(r)}</option>{/each}
+          <select value={pkey(b.race, b.fac)} onchange={(e) => setPeople(e.currentTarget.value)}>
+            {#each peoples as p}<option value={pkey(p.r.id, p.fac)}>{peopleName(p)}</option>{/each}
+          </select></label>
+        <label class="f"><span>{tx('Geschlecht', 'Gender', 'Sexe')}</span>
+          <select value={b.sex || 0} onchange={(e) => (b.sex = Number(e.currentTarget.value))}>
+            {#each sexes as g}<option value={g}>{g ? tx('Weiblich', 'Female', 'Féminin') : tx('Männlich', 'Male', 'Masculin')}</option>{/each}
           </select></label>
         <label class="f"><span>{tx('Klasse', 'Class', 'Classe')}</span>
           <select value={b.cls} onchange={(e) => setClass(Number(e.currentTarget.value))}>
-            {#each classesFor(race) as c}<option value={c.id}>{nm(c)}</option>{/each}
+            {#each classesFor(race, b.fac) as c}<option value={c.id}>{nm(c)}</option>{/each}
           </select></label>
         <div class="title">
           <div class="lvl">{tx('Stufe', 'Level', 'Niveau')}: <input type="number" min="1" max="50" bind:value={b.lvl} onchange={() => (b.lvl = Math.min(50, Math.max(1, Math.round(b.lvl || 1))))} /></div>
           <input class="name" bind:value={b.name} maxlength="40" aria-label={tx('Name des Sets', 'Set name', 'Nom de l’ensemble')} />
         </div>
-        <label class="f"><span>{tx('Fraktion', 'Faction', 'Faction')}</span>
-          <select value={b.fac} onchange={(e) => (b.fac = Number(e.currentTarget.value))} disabled={facsFor(race, b.cls).length < 2}>
-            {#each facsFor(race, b.cls) as f}<option value={f}>{nm(meta.factions[f])}</option>{/each}
-          </select></label>
       </div>
 
       <div class="wbody">
@@ -236,7 +251,11 @@
           <div class="mid">
             <div class="who">
               <div class="cls">{nm(cls)}</div>
-              <div class="muted">{nm(race)} · {nm(meta.factions[b.fac])}</div>
+              <div class="muted">{race ? peopleName({ r: race, fac: b.fac }) : ''} · {nm(meta.factions[b.fac])}</div>
+            </div>
+            <div class="model">
+              {#await preview then mod}{@const P = mod.default}<P race={b.race} gender={b.sex || 0} {labels} outfit={[b.cls, 0]} compact />{/await}
+              <small class="mnote">{tx('Rüstung im Bild: Startausrüstung der Klasse', 'Armor shown: class starter outfit', 'Armure affichée : tenue de départ')}</small>
             </div>
             {#if hover}
               <div class="tip">
@@ -373,7 +392,12 @@
   .sock.e1 { border-color: #cfe9ff; } .sock.e2 { border-color: #3aa0ff; } .sock.e3 { border-color: #b98a4a; } .sock.e4 { border-color: #ff6a3a; }
   .sock.e5 { border-color: #c06aff; } .sock.e6 { border-color: #62e06a; } .sock.e7 { border-color: #ffd44a; }
   .mid { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px; min-width: 0; }
-  .who { text-align: center; }
+  .who { text-align: center; position: relative; z-index: 2; }
+  .mid { position: relative; }
+  .model { position: absolute; inset: 0; display: grid; align-content: center; z-index: 0; }
+  .model :global(.view) { width: 100%; max-width: 420px; margin: 0 auto; }
+  .mnote { position: absolute; bottom: 2px; width: 100%; text-align: center; color: var(--muted); font-size: .7rem; }
+  .mid > .tip, .mid > .setsum, .mid > .hint { position: relative; z-index: 2; margin-top: auto; }
   .cls { font-family: var(--head); font-size: 2rem; color: #e9f6f8; text-shadow: 0 2px 8px #000; }
   .tip, .setsum { width: 100%; max-width: 300px; background: rgba(3, 14, 17, .85); border: 1px solid #1f5966; border-radius: 4px; padding: .5rem .7rem; font-size: .85rem; color: #39b5d4; }
   .tn { font-family: var(--head); font-size: 1.05rem; }
