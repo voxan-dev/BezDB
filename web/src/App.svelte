@@ -11,6 +11,7 @@
   import Compare from './components/Compare.svelte';
   import Media from './components/Media.svelte';
   import Legal from './components/Legal.svelte';
+  import SearchPage from './components/SearchPage.svelte';
   import Gear from './components/Gear.svelte';
   import Sets from './components/Sets.svelte';
   import Las from './components/Las.svelte';
@@ -230,6 +231,8 @@
     <Sets />
   {:else if type === 'las'}
     <Las />
+  {:else if type === 'search'}
+    {#key app.route.query.get('q')}<SearchPage />{/key}
   {:else if type === 'media'}
     <Media />
   {:else if type === 'impressum' || type === 'datenschutz'}

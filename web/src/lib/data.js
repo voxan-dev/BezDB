@@ -17,6 +17,11 @@ function load(path) {
 
 export const meta = () => load('meta.json');
 
+/** Entries the game marks as deprecated in any language's name ("Deprecate", "[DEPRECATED] …", "[Depricated] …")
+ * stay out of lists, search and pickers; their detail page still opens from a direct link. */
+const DEPRECATED = /deprecat|depricat/i;
+export const isHidden = (...names) => names.some((n) => n && DEPRECATED.test(n));
+
 /** A type's list as an array of objects keyed by column name. */
 const lists = new Map();
 export function list(type) {
@@ -26,7 +31,7 @@ export function list(type) {
         const o = {};
         for (let i = 0; i < cols.length; i++) o[cols[i]] = r[i];
         return o;
-      })));
+      }).filter((o) => !isHidden(o.n, o.nd, o.nf))));
   }
   return lists.get(type);
 }
@@ -42,9 +47,27 @@ let searchIndex;
 export function searchData() {
   if (!searchIndex) {
     searchIndex = load('search.json').then((rows) =>
-      rows.map(([t, id, n, nd, i, q, nf]) => ({ t, id, n, nd, nf, i, q, s: (n + ' ' + (nd || '') + ' ' + (nf || '')).toLowerCase() })));
+      rows.filter((r) => !isHidden(r[2], r[3], r[6])).map(([t, id, n, nd, i, q, nf]) => ({ t, id, n, nd, nf, i, q, s: (n + ' ' + (nd || '') + ' ' + (nf || '')).toLowerCase() })));
   }
   return searchIndex;
+}
+
+/** All search hits for a text, best first (exact name, then name start, then type order). `name` gives the
+ * entry's name in the current language. */
+export async function searchAll(text, name, order) {
+  const s = text.trim().toLowerCase();
+  if (s.length < 2) return [];
+  const data = await searchData();
+  const words = s.split(/\s+/);
+  const hits = [];
+  for (const e of data) {
+    if (words.every((w) => e.s.includes(w))) {
+      const n = name(e).toLowerCase();
+      hits.push([(n === s ? 0 : n.startsWith(s) ? 1 : 2) * 100 + order.indexOf(e.t) + n.length / 1000, e]);
+    }
+  }
+  hits.sort((a, b) => a[0] - b[0]);
+  return hits.map((h) => h[1]);
 }
 
 export function iconUrl(name) {

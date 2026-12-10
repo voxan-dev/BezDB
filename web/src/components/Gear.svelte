@@ -29,7 +29,7 @@
   let onlyWearable = $state(true);
   let minQ = $state(0);
   // picker filters like the database lists: item level, required level, quality, source
-  let fil = $state({ il0: '', il1: '', rl0: '', rl1: '', q: '', src: '' });
+  let fil = $state({ il0: '', il1: '', rl0: '', rl1: '', q: '', src: '', dz: '' });
   let srcMap = $state(null);
   // tooltip preview in the picker: the game tooltip of the hovered item (item detail data, loaded on hover)
   let ptip = $state(null);          // {d, x, y}
@@ -47,11 +47,17 @@
   }
   function tipOff() { tipTok++; ptip = null; }       // item id -> source letters (items/list.json, loaded on first use)
   $effect(() => {
-    if (fil.src && fil.src !== 'fix' && !srcMap) dbList('items').then((rows) => (srcMap = new Map(rows.map((r) => [r.id, r.src || ''])))).catch(() => (srcMap = new Map()));
+    if (fil.src && !srcMap) dbList('items').then((rows) => (srcMap = new Map(rows.map((r) => [r.id, r.src || ''])))).catch(() => (srcMap = new Map()));
   });
   // fixed drop (boss / named creature): "Creature (Zone)", all languages for the search
   const dropText = (x) => (x.dr || []).map((c) => `${c.n || ''} ${c.nd || ''} ${c.nf || ''} ${c.z?.n || ''} ${c.z?.nd || ''} ${c.z?.nf || ''}`).join(' ');
   const dropLine = (x) => x.dr.map((c) => nm(c) + (nm(c.z) ? ' (' + nm(c.z) + ')' : '')).join(', ');
+  // dungeons/zones with fixed drops in the open slot's list, for the drop filter
+  const dropZones = $derived.by(() => {
+    const m = new Map();
+    for (const x of (picker && picker.rune == null ? pool[picker.slot] : null) || []) for (const c of x.dr || []) if (c.z?.n && !m.has(c.z.n)) m.set(c.z.n, c.z);
+    return [...m.values()].sort((a, b) => nm(a).localeCompare(nm(b), app.lang));
+  });
   const num0 = (v) => (v === '' || v == null ? null : Number(v));
   function passFil(x) {
     const il0 = num0(fil.il0), il1 = num0(fil.il1), rl0 = num0(fil.rl0), rl1 = num0(fil.rl1);
@@ -60,7 +66,8 @@
     if (rl0 != null && (x.rl || 0) < rl0) return false;
     if (rl1 != null && (x.rl || 0) > rl1) return false;
     if (fil.q !== '' && x.q !== Number(fil.q)) return false;
-    if (fil.src === 'fix') return !!x.dr;
+    if (fil.dz === '*' && !x.dr) return false;
+    if (fil.dz && fil.dz !== '*' && !x.dr?.some((c) => c.z?.n === fil.dz)) return false;
     if (fil.src && srcMap && !(srcMap.get(x.id) || '').includes(fil.src)) return false;
     return true;
   }
@@ -115,6 +122,7 @@
   const cls = $derived(meta?.classes.find((c) => c.id === b.cls));
   const race = $derived(meta?.races.find((r) => r.id === b.race));
   const items = $derived(Object.fromEntries(Object.entries(b.items).map(([k, id]) => [k, byId(k, id)]).filter(([, v]) => v)));
+  const weaponShown = $derived(items.weapon ? { id: b.items.weapon, l: !!items.weapon.wl } : null);
   const runeMap = $derived(Object.fromEntries(Object.entries(b.runes).map(([k, ids]) => [k, (ids || []).map((id) => (id ? runeById(id) : null))])));
   const tot = $derived(meta ? totals(meta, b, items, runeMap) : null);
   const sh = $derived(meta && tot ? sheet(meta, tot.props, b.lvl) : null);
@@ -294,7 +302,7 @@
               <div class="muted">{race ? peopleName({ r: race, fac: b.fac }) : ''} · {nm(meta.factions[b.fac])}</div>
             </div>
             <div class="model">
-              {#await preview then mod}{@const P = mod.default}<P race={b.race} gender={b.sex || 0} {labels} items={armorShown} compact />{/await}
+              {#await preview then mod}{@const P = mod.default}<P race={b.race} gender={b.sex || 0} {labels} items={armorShown} weapon={weaponShown} compact />{/await}
             </div>
             {#if hover}
               <div class="tip">
@@ -374,8 +382,9 @@
           <div class="fg"><div class="rng"><input type="number" min="0" bind:value={fil.il0} /><span>-</span><input type="number" min="0" bind:value={fil.il1} /></div><small>{tx('Gegenstandsstufe', 'Item level', 'Niveau d’objet')}</small></div>
           <div class="fg"><div class="rng"><input type="number" min="0" max="50" bind:value={fil.rl0} /><span>-</span><input type="number" min="0" max="50" bind:value={fil.rl1} /></div><small>{tx('Benötigte Stufe', 'Required level', 'Niveau requis')}</small></div>
           <div class="fg"><select bind:value={fil.q}><option value=""></option>{#each [1, 2, 3, 4, 5, 6, 7] as qq}<option value={String(qq)}>{QUALITY[qq][app.lang] || QUALITY[qq].en}</option>{/each}</select><small>{tx('Qualität', 'Quality', 'Qualité')}</small></div>
-          <div class="fg"><select bind:value={fil.src}><option value=""></option>{#each Object.entries(SOURCES) as [k, v]}<option value={k}>{v[app.lang] || v.en}</option>{/each}<option value="fix">{tx('Fester Drop (Boss)', 'Fixed drop (boss)', 'Butin fixe (boss)')}</option></select><small>{tx('Quelle', 'Source', 'Source')}{fil.src && !srcMap ? ' …' : ''}</small></div>
-          {#if fil.il0 !== '' || fil.il1 !== '' || fil.rl0 !== '' || fil.rl1 !== '' || fil.q !== '' || fil.src}<button class="btn" onclick={() => (fil = { il0: '', il1: '', rl0: '', rl1: '', q: '', src: '' })}>{tx('Zurücksetzen', 'Reset', 'Réinitialiser')}</button>{/if}
+          <div class="fg"><select bind:value={fil.src}><option value=""></option>{#each Object.entries(SOURCES) as [k, v]}<option value={k}>{v[app.lang] || v.en}</option>{/each}</select><small>{tx('Quelle', 'Source', 'Source')}{fil.src && !srcMap ? ' …' : ''}</small></div>
+          <div class="fg"><select bind:value={fil.dz}><option value=""></option><option value="*">{tx('Alle festen Drops', 'All fixed drops', 'Tous les butins fixes')}</option>{#each dropZones as z}<option value={z.n}>{nm(z)}</option>{/each}</select><small>{tx('Fester Drop (Boss)', 'Fixed drop (boss)', 'Butin fixe (boss)')}</small></div>
+          {#if fil.il0 !== '' || fil.il1 !== '' || fil.rl0 !== '' || fil.rl1 !== '' || fil.q !== '' || fil.src || fil.dz}<button class="btn" onclick={() => (fil = { il0: '', il1: '', rl0: '', rl1: '', q: '', src: '', dz: '' })}>{tx('Zurücksetzen', 'Reset', 'Réinitialiser')}</button>{/if}
         </div>
         <div class="pl">
           <button class="pi none" onclick={() => choose(null)}>{tx('– leeren –', '– clear –', '– vider –')}</button>

@@ -1,4 +1,5 @@
 import { D } from './base.js';
+import { isHidden } from './data.js';
 // Character equipper: data loading and the character sheet maths.
 //
 // The numbers follow the Bezgelor server (see pipeline/build_gear.py): a player's base properties
@@ -20,8 +21,9 @@ function load(path) {
 }
 
 export const gearMeta = () => load('meta.json');
-export const slotItems = (k) => load(`slot-${k}.json`);
-export const runeItems = () => load('runes.json');
+const visible = (rows) => rows.filter((r) => !isHidden(r.n, r.nd, r.nf));
+export const slotItems = (k) => load(`slot-${k}.json`).then(visible);
+export const runeItems = () => load('runes.json').then(visible);
 
 /** {property: value} of a flat [p, v, p, v …] list. */
 export function propsOf(flat) {

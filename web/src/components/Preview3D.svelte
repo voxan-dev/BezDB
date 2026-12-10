@@ -10,7 +10,8 @@
   import { decodeTex } from '../lib/wstex.js';
   import { app } from '../lib/state.svelte.js';
 
-  let { race, gender, labels, face = {}, outfit = null, items = null, compact = false } = $props();  // compact: no buttons/hint (equipper)
+  let { race, gender, labels, face = {}, outfit = null, items = null, weapon = null, compact = false } = $props();
+  // weapon: {id, l} of the equipped weapon (equipper): its item model (objects/) in the right hand, l = also in the left  // compact: no buttons/hint (equipper)
   // items: equipped item ids (equipper): their armor is shown instead of a creation outfit
   //  // outfit: [classId, gear set 0-2]
   const de = $derived(app.lang === 'de');
@@ -29,6 +30,90 @@
   let bodyType = null;        // [index 0-5 = A-F, weight]
 
   const SLOT_ORDER = [24, 25, 26, 27, 28, 39];
+
+  // ---- weapon: the item's model from objects/ (build_objects.py), held at ATT_HAND_RT / ATT_HAND_LF ----
+  const HAND_RT = 59, HAND_LF = 58;
+  let objIdx = null, wroot = null, wtoken = 0;
+  const wCache = new Map(), otexCache = new Map();
+  const objIndex = () => (objIdx ||= fetch(D + 'objects/index.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  function objTex(name) {
+    if (!otexCache.has(name)) otexCache.set(name, fetch(`${D}objects/tex/${name}.tex`).then((r) => r.arrayBuffer()).then(decodeTex).then((t) => {
+      if (!t) return null;
+      const px = new Uint8ClampedArray(t.data);
+      for (let i = 3; i < px.length; i += 4) px[i] = 255; // alpha holds material data, not opacity
+      const x = new THREE.DataTexture(px, t.width, t.height, THREE.RGBAFormat);
+      x.colorSpace = THREE.SRGBColorSpace; x.wrapS = x.wrapT = THREE.RepeatWrapping;
+      x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; x.needsUpdate = true;
+      return x;
+    }).catch(() => null));
+    return otexCache.get(name);
+  }
+  function getWeapon(id) {
+    if (!wCache.has(id)) wCache.set(id, (async () => {
+      const key = (await objIndex())?.items?.[id];
+      if (!key) return null;
+      const [meta, buf] = await Promise.all([
+        fetch(`${D}objects/m/${key}.json`).then((r) => r.json()),
+        fetch(`${D}objects/geo/${key}.bin`).then((r) => r.arrayBuffer()),
+      ]).catch(() => [null, null]);
+      if (!meta) return null;
+      const nv = meta.nv, p16 = new Int16Array(buf, 0, nv * 3);
+      let off = nv * 6; off += off % 4;
+      const uv = new Float32Array(buf, off, nv * 2), all = new Uint32Array(buf, off + nv * 8, meta.ni);
+      const pos = new Float32Array(nv * 3);
+      for (let i = 0; i < pos.length; i++) pos[i] = p16[i] * meta.scale;
+      const maps = await Promise.all(meta.tex.map((t) => (typeof t === 'string' ? objTex(t) : null)));
+      const skip = new Set([...(meta.fx || []), ...(meta.add || []), ...(meta.b1 || [])]);
+      const mats = maps.map((m) => new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.6, metalness: 0.15, side: THREE.DoubleSide } : { color: 0x9a948c, roughness: 0.5, side: THREE.DoubleSide }));
+      if (!mats.length) mats.push(new THREE.MeshStandardMaterial({ color: 0x9a948c }));
+      // pieces far from the biggest one (markers, effects, hidden variants) stay out, like the item page
+      const box = (start, count) => { const b = new THREE.Box3(), v = new THREE.Vector3(); for (let k = start; k < start + count; k++) b.expandByPoint(v.set(pos[3 * all[k]], pos[3 * all[k] + 1], pos[3 * all[k] + 2])); return b; };
+      const boxes = meta.subs.map(([st, n]) => box(st, n));
+      const mi = meta.subs.reduce((bi, x, i) => (x[1] > meta.subs[bi][1] ? i : bi), 0);
+      const mc = boxes[mi].getCenter(new THREE.Vector3()), mr = Math.max(boxes[mi].getSize(new THREE.Vector3()).length(), 0.01);
+      const idx = [], geo = new THREE.BufferGeometry();
+      meta.subs.forEach(([st, n, mat], i) => {
+        if (skip.has(mat) || boxes[i].getCenter(new THREE.Vector3()).distanceTo(mc) > mr * 2.5) return;
+        const first = idx.length;
+        for (let k = st; k < st + n; k++) idx.push(all[k]);
+        geo.addGroup(first, idx.length - first, Math.min(mat, mats.length - 1));
+      });
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return { geo, mats };
+    })());
+    return wCache.get(id);
+  }
+  async function showWeapon() {
+    const my = ++wtoken;
+    const w = weapon?.id ? await getWeapon(weapon.id) : null;
+    if (my !== wtoken || !wroot) return;
+    wroot.clear();
+    if (w) {
+      for (const bone of weapon.l ? [HAND_RT, HAND_LF] : [HAND_RT]) {
+        const m = new THREE.Mesh(w.geo, w.mats);
+        m.matrixAutoUpdate = false;
+        m.userData.bone = bone;
+        wroot.add(m);
+      }
+    }
+    placeWeapon();
+  }
+  // a held model follows its hand bone of the current pose (the poses' root offset taken out, like the skin)
+  function placeWeapon() {
+    const d = doc;
+    if (!wroot || !d?.body?.skel) return;
+    const G = boneWorld(d.body.skel, stand ? 's' : 'd', bodyType);
+    const o = d.body.skel[0].o;
+    const back = o ? new THREE.Matrix4().makeTranslation(-o[0], -o[1], -o[2]) : new THREE.Matrix4();
+    for (const m of wroot.children) {
+      const i = d.body.skel.findIndex((b) => b.id === m.userData.bone);
+      m.visible = i >= 0;
+      if (i >= 0) m.matrix.copy(back).multiply(G[i]);
+    }
+  }
 
   async function getIndex() {
     if (!index) index = fetch(D + 'models/index.json').then((r) => (r.ok ? r.json() : [])).catch(() => []);
@@ -231,6 +316,7 @@
       geo.computeVertexNormals();
       geo.computeBoundingBox(); geo.computeBoundingSphere();
     }
+    placeWeapon();
   }
 
   function pick(d, sel) {
@@ -379,6 +465,7 @@
     const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2, 4, 5); scene.add(key);
     const rim = new THREE.DirectionalLight(0x9fe9ff, 1.2); rim.position.set(-3, 2, -4); scene.add(rim);
     root = new THREE.Group(); scene.add(root);
+    wroot = new THREE.Group(); scene.add(wroot);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(1.6, 48), new THREE.MeshBasicMaterial({ color: 0x22d3c5, transparent: true, opacity: 0.08 }));
     floor.rotation.x = -Math.PI / 2; scene.add(floor);
     atlasCanvas = document.createElement('canvas'); atlasCanvas.width = atlasCanvas.height = 1024;
@@ -401,6 +488,7 @@
 
   $effect(() => { race; gender; JSON.stringify(labels); JSON.stringify(outfit); JSON.stringify(items); if (renderer) update(); });
   $effect(() => { stand; JSON.stringify(face); if (renderer) applyPose(); });
+  $effect(() => { weapon?.id; weapon?.l; race; gender; if (renderer) showWeapon(); });
 </script>
 
 <div class="view" class:compact>
