@@ -2,30 +2,65 @@
   // LAS and AMP planner (#/las), first version: pick a class and level, put abilities into the eight LAS slots, spend
   // ability tier points, and pick AMPs within the AMP power. Rules as Bezgelor checks them (pipeline/build_las.py).
   // The plan is kept in this browser and can be shared as a link.
+  import { untrack } from 'svelte';
   import { D } from '../lib/base.js';
   import { app, nm } from '../lib/state.svelte.js';
   import { tx } from '../lib/i18n.js';
   import Icon from './Icon.svelte';
   import { encodeBuild, decodeBuild } from '../lib/gear.js';
 
-  const KEY = 'bezdb.las';
+  // Up to 10 named plans in localStorage 'bezdb.las2' ({builds: [{name, cls, lvl, las, tiers, amps}], cur}).
+  // The open plan saves itself into its slot; a plan from a share link stays unsaved (cur -1) until it is saved.
+  const KEY = 'bezdb.las2', OLD = 'bezdb.las', MAX = 10;
   let data = $state(null);
   let err = $state(null);
+  let store = $state(loadStore());
   let p = $state(initial());
   let tab = $state('las');
   let tip = $state(null);
   let note = $state('');
 
+  function emptyPlan(name, cls = 1, lvl = 50) { return { name, cls, lvl, las: [], tiers: {}, amps: [] }; }
+  function loadStore() {
+    try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o?.builds) return o; } catch { /* nothing saved */ }
+    try { const o = JSON.parse(localStorage.getItem(OLD) || 'null'); if (o?.cls) return { builds: [{ name: 'Build 1', ...o }], cur: 0 }; } catch { /* nothing saved */ }
+    return { builds: [], cur: -1 };
+  }
   function initial() {
     const fromLink = decodeBuild(app.route.query.get('p') || '');
-    if (fromLink) return fromLink;
-    try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o) return o; } catch { /* nothing saved */ }
-    return { cls: 1, lvl: 50, las: [], tiers: {}, amps: [] };
+    if (fromLink) { store.cur = -1; return { ...emptyPlan(tx('Geteilter Build', 'Shared build', 'Build partagé')), ...fromLink }; }
+    if (store.builds[store.cur]) return structuredClone($state.snapshot(store.builds[store.cur]));
+    if (!store.builds.length) { store.builds = [emptyPlan('Build 1')]; store.cur = 0; }
+    return structuredClone($state.snapshot(store.builds[store.cur] || store.builds[0]));
   }
   fetch(`${D}data/las.json`, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then((d) => (data = d)).catch((e) => (err = String(e.message || e)));
 
-  $effect(() => { try { localStorage.setItem(KEY, JSON.stringify($state.snapshot(p))); } catch { /* storage blocked */ } });
+  $effect(() => {
+    const snap = $state.snapshot(p);
+    untrack(() => {
+      if (store.cur >= 0) store.builds[store.cur] = snap;
+      try { localStorage.setItem(KEY, JSON.stringify($state.snapshot(store))); } catch { /* storage blocked */ }
+    });
+  });
+  function openBuild(i) { store.cur = i; p = structuredClone($state.snapshot(store.builds[i])); tip = null; }
+  function newBuild(copy) {
+    if (store.builds.length >= MAX) return flash(tx('Höchstens 10 Builds.', 'At most 10 builds.', '10 builds au maximum.'));
+    const b = copy ? { ...structuredClone($state.snapshot(p)), name: p.name + ' (2)' } : emptyPlan(`Build ${store.builds.length + 1}`, p.cls, p.lvl);
+    store.builds = [...store.builds, b];
+    openBuild(store.builds.length - 1);
+  }
+  function saveShared() {
+    if (store.builds.length >= MAX) return flash(tx('Höchstens 10 Builds.', 'At most 10 builds.', '10 builds au maximum.'));
+    store.builds = [...store.builds, $state.snapshot(p)];
+    store.cur = store.builds.length - 1;
+  }
+  function delBuild() {
+    if (store.cur < 0) return;
+    store.builds = store.builds.filter((_, i) => i !== store.cur);
+    if (!store.builds.length) store.builds = [emptyPlan('Build 1', p.cls, p.lvl)];
+    openBuild(Math.max(0, store.cur - 1));
+  }
 
   const CLASSES = [[1, 'Krieger', 'Warrior', 'Guerrier'], [2, 'Techpionier', 'Engineer', 'Ingénieur'], [3, 'Esper', 'Esper', 'Esper'],
     [4, 'Sanitäter', 'Medic', 'Toubib'], [5, 'Meuchler', 'Stalker', 'Rôdeur'], [7, 'Arkanschütze', 'Spellslinger', 'Arcanero']];
@@ -42,7 +77,7 @@
     return (abil[id]?.t || []).filter((t) => t.k <= tier).reduce((s, t) => s + t.c, 0);
   }
   function setClass(id) {
-    p = { cls: id, lvl: p.lvl, las: [], tiers: {}, amps: [] };
+    p = { ...emptyPlan(p.name, id, p.lvl) };
   }
   function setLevel(v) {
     p.lvl = Math.min(50, Math.max(1, Math.round(v || 1)));
@@ -119,6 +154,9 @@
     const url = `${location.origin}${location.pathname}#/las?p=${encodeBuild($state.snapshot(p))}`;
     try { await navigator.clipboard.writeText(url); flash(tx('Link kopiert.', 'Link copied.', 'Lien copié.')); } catch { flash(url); }
   }
+  // tier 4 and tier 8 (k 5 and 9) bonuses of the abilities on the bar at their current tier
+  const bonuses = $derived(p.las.map((id) => abil[id]).filter(Boolean).flatMap((a) =>
+    a.t.filter((t) => (t.k === 5 || t.k === 9) && (p.tiers[a.id] || 1) >= t.k).map((t) => ({ a, t }))));
   const desc = (o) => (app.lang === 'de' && o.dd) || (app.lang === 'fr' && o.df) || o.d || '';
 </script>
 
@@ -126,6 +164,13 @@
   <h1 class="h">{tx('LAS- & AMP-Planer', 'LAS & AMP planner', 'Planificateur LAS & AMP')} <span class="beta">{tx('erste Fassung', 'first version', 'première version')}</span></h1>
   {#if err}<p class="muted">{tx('Daten fehlen', 'Data missing', 'Données manquantes')}: {err}</p>{/if}
   {#if data && cl}
+    <div class="builds">
+      {#each store.builds as bd, i}<button class="bt" class:on={store.cur === i} onclick={() => openBuild(i)}>{bd.name || 'Build ' + (i + 1)}</button>{/each}
+      {#if store.builds.length < MAX}<button class="bt" onclick={() => newBuild(false)} title={tx('Neuer Build', 'New build', 'Nouveau build')}>+</button>{/if}
+      <input class="bn" bind:value={p.name} maxlength="40" aria-label={tx('Name', 'Name', 'Nom')} />
+      {#if store.cur < 0}<button class="btn" onclick={saveShared}>{tx('Speichern', 'Save', 'Enregistrer')}</button>
+      {:else}<button class="btn" onclick={() => newBuild(true)}>{tx('Kopie', 'Copy', 'Copie')}</button><button class="btn" onclick={delBuild}>{tx('Löschen', 'Delete', 'Supprimer')}</button>{/if}
+    </div>
     <div class="bar">
       <div class="cls" role="group">
         {#each CLASSES as [id, de, en, fr]}<button class:on={p.cls === id} onclick={() => setClass(id)}>{tx(de, en, fr)}</button>{/each}
@@ -168,6 +213,7 @@
             </button>
           {/each}
         </div>
+        <div class="side">
         <div class="tip">
           {#if tip}
             <h3>{nm(tip)}</h3>
@@ -177,6 +223,15 @@
           {:else}
             <p class="muted">{tx('Fähigkeit anklicken, um sie in die Leiste zu legen; nochmal klicken nimmt sie heraus. Die Punkte unter einer Fähigkeit sind ihre Stufen (große Punkte kosten 5).', 'Click an ability to put it on the bar; click again to take it off. The dots under an ability are its tiers (big dots cost 5).', 'Cliquez une capacité pour la placer ; les points sont ses rangs.')}</p>
           {/if}
+        </div>
+        <div class="tip bon">
+          <h3>{tx('Aktive Stufe-4/8-Boni', 'Active tier 4/8 bonuses', 'Bonus de rang 4/8 actifs')}</h3>
+          {#each bonuses as { a, t }}
+            <p class="d tb"><Icon name={a.i} size={20} /> <b>{nm(a)} · {tx('Stufe', 'Tier', 'Rang')} {t.k - 1}:</b> {desc(t) || '–'}</p>
+          {:else}
+            <p class="muted">{tx('Noch keine. Stufe 4 bzw. 8 einer Fähigkeit in der Leiste schaltet sie frei (großer Punkt).', 'None yet. Tier 4 or 8 of an ability on the bar unlocks one (big dot).', 'Aucun pour l’instant.')}</p>
+          {/each}
+        </div>
         </div>
       </div>
     {:else}
@@ -231,7 +286,13 @@
   .ai span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ai.on { border-color: var(--brand); }
   .ai.off { opacity: .4; cursor: default; }
-  .tip { background: rgba(3, 14, 17, .9); border: 1px solid #1f5966; border-radius: 4px; padding: .7rem .9rem; color: #39b5d4; align-self: start; position: sticky; top: 80px; }
+  .side { display: grid; gap: .8rem; align-content: start; position: sticky; top: 80px; align-self: start; }
+  .bon :global(img) { vertical-align: middle; }
+  .builds { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; margin-bottom: .8rem; }
+  .bt { background: var(--surface-2); border: 1px solid var(--line); color: var(--text-2); padding: .35rem .7rem; border-radius: var(--r); cursor: pointer; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bt.on { border-color: var(--brand); color: var(--text); }
+  .bn { background: var(--surface-1); border: 1px solid var(--line); color: var(--text); padding: .35rem .5rem; border-radius: var(--r); width: 14rem; }
+  .tip { background: rgba(3, 14, 17, .9); border: 1px solid #1f5966; border-radius: 4px; padding: .7rem .9rem; color: #39b5d4; }
   .tip h3 { margin: 0 0 .2rem; color: #e9f6f8; }
   .tip .d { white-space: pre-line; color: #8fd8ea; margin: .4rem 0; }
   .tip .tb b { color: #31fcf6; }

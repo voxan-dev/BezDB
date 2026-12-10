@@ -10,7 +10,8 @@
   import { decodeTex } from '../lib/wstex.js';
   import { app } from '../lib/state.svelte.js';
 
-  let { race, gender, labels, face = {}, outfit = null } = $props();  // outfit: [classId, gear set 0-2]
+  let { race, gender, labels, face = {}, outfit = null, compact = false } = $props();  // compact: no buttons/hint (equipper)
+  //  // outfit: [classId, gear set 0-2]
   const de = $derived(app.lang === 'de');
 
   let host = $state();
@@ -374,12 +375,13 @@
   $effect(() => { stand; JSON.stringify(face); if (renderer) applyPose(); });
 </script>
 
-<div class="view">
+<div class="view" class:compact>
   <div class="canvas" bind:this={host}></div>
   {#if status}<div class="status">{status}</div>{/if}
   {#if missing}
     <div class="missing">{tx('Für diese Kombination gibt es noch keine Modelldaten. Baue die Daten mit build_all.py neu.', 'No model data for this combination yet. Rebuild the data with build_all.py.', 'Pas encore de données de modèle pour cette combinaison. Reconstruis les données avec build_all.py.')}</div>
   {/if}
+  {#if !compact}
   <div class="cams">
     <button onclick={() => frame('body')}>{tx('Körper', 'Body', 'Corps')}</button>
     <button onclick={() => frame('face')}>{tx('Gesicht', 'Face', 'Visage')}</button>
@@ -389,6 +391,7 @@
     <button class:on={!stand} onclick={() => (stand = false)}>{tx('Grundpose', 'Base pose', 'Pose de base')}</button>
   </div>
   <p class="hint">{tx('Ziehen dreht, Mausrad zoomt, Rechtsklick verschiebt.', 'Drag to rotate, wheel to zoom, right-drag to pan.', 'Glisser pour tourner, molette pour zoomer, clic droit pour déplacer.')}</p>
+  {/if}
 </div>
 
 <style>
@@ -403,5 +406,6 @@
   .poses { position: absolute; top: .6rem; left: .6rem; display: flex; gap: .35rem; }
   .poses button { border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 75%, transparent); color: var(--text-2); border-radius: 3px; padding: .3rem .65rem; cursor: pointer; font-size: .82rem; backdrop-filter: blur(6px); }
   .poses button.on { color: var(--accent); border-color: var(--accent); }
+  .compact .canvas { aspect-ratio: 3 / 4; background: none; }
   .hint { margin: .5rem 0 0; color: var(--muted); font-size: .78rem; }
 </style>
