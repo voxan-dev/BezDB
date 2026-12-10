@@ -4,7 +4,8 @@
   // character window and read the sheet. Up to 10 builds are kept in this browser; a build can be shared as a link.
   import { app, nm } from '../lib/state.svelte.js';
   import { tx, num } from '../lib/i18n.js';
-  import { QUALITY } from '../lib/types.js';
+  import { QUALITY, SOURCES } from '../lib/types.js';
+  import { list as dbList } from '../lib/data.js';
   import Icon from './Icon.svelte';
   import { gearMeta, slotItems, runeItems, wearable, runeFits, runeSlots, totals, sheet, propsOf,
     loadBuilds, saveBuilds, MAX_BUILDS, encodeBuild, decodeBuild } from '../lib/gear.js';
@@ -24,6 +25,23 @@
   let q = $state('');
   let onlyWearable = $state(true);
   let minQ = $state(0);
+  // picker filters like the database lists: item level, required level, quality, source
+  let fil = $state({ il0: '', il1: '', rl0: '', rl1: '', q: '', src: '' });
+  let srcMap = $state(null);       // item id -> source letters (items/list.json, loaded on first use)
+  $effect(() => {
+    if (fil.src && !srcMap) dbList('items').then((rows) => (srcMap = new Map(rows.map((r) => [r.id, r.src || ''])))).catch(() => (srcMap = new Map()));
+  });
+  const num0 = (v) => (v === '' || v == null ? null : Number(v));
+  function passFil(x) {
+    const il0 = num0(fil.il0), il1 = num0(fil.il1), rl0 = num0(fil.rl0), rl1 = num0(fil.rl1);
+    if (il0 != null && (x.pl || 0) < il0) return false;
+    if (il1 != null && (x.pl || 0) > il1) return false;
+    if (rl0 != null && (x.rl || 0) < rl0) return false;
+    if (rl1 != null && (x.rl || 0) > rl1) return false;
+    if (fil.q !== '' && x.q !== Number(fil.q)) return false;
+    if (fil.src && srcMap && !(srcMap.get(x.id) || '').includes(fil.src)) return false;
+    return true;
+  }
   let shown = $state(60);
   let hover = $state(null);
   let note = $state('');
@@ -109,9 +127,9 @@
     const match = (x) => !words.length || words.every((w) => `${x.n} ${x.nd || ''} ${x.nf || ''}`.toLowerCase().includes(w));
     if (picker.rune != null) {
       const el = runeSlots(items[picker.slot])[picker.rune];
-      return (runes || []).filter((r) => runeFits(r, el) && r.q >= minQ && match(r) && (!onlyWearable || wearable(r, b, null)));
+      return (runes || []).filter((r) => runeFits(r, el) && r.q >= minQ && passFil(r) && match(r) && (!onlyWearable || wearable(r, b, null)));
     }
-    return (pool[picker.slot] || []).filter((x) => x.q >= minQ && match(x) && (!onlyWearable || wearable(x, b, cls)));
+    return (pool[picker.slot] || []).filter((x) => x.q >= minQ && passFil(x) && match(x) && (!onlyWearable || wearable(x, b, cls)));
   });
   function choose(x) {
     if (picker.rune != null) {
@@ -279,7 +297,7 @@
 
           <div class="four">
             {#each sh.top as s}
-              <div class="big4" title={L3(s.l)}>
+              <div class="big4" title={L3(s.l) + (s.r != null ? ' · ' + tx('Wert', 'Rating', 'Indice') + ': ' + fmt(s.r) : '')}>
                 <span class="i4 {s.icon}" aria-hidden="true"></span>
                 <b>{num(Math.round(s.v))}</b>
                 <small>{L3(s.l)}</small>
@@ -295,8 +313,8 @@
               <button class="gh" onclick={() => (open[gi] = !open[gi])}>{L3(g.l)}<span>{open[gi] ? '+' : '–'}</span></button>
               {#if !open[gi]}
                 {#each g.rows as r}
-                  <div class="row" title={r.r ? tx('Wert', 'Rating', 'Indice') + ': ' + num(Math.round(r.r)) : ''}>
-                    <span>{L3(r.l)}</span><b>{r.u === '%' ? fmt(r.v) + ' %' : r.u === 's' ? fmt(r.v) + ' s' : num(Math.round(r.v))}</b>
+                  <div class="row" title={(r.r ? tx('Wert', 'Rating', 'Indice') + ': ' + num(Math.round(r.r)) : '') + (r.x ? ' · ' + tx('Wirkung des Werts noch nicht berechnet', 'Effect of the rating not computed yet', 'Effet de l’indice pas encore calculé') : '')}>
+                    <span>{L3(r.l)}</span><b>{r.x ? '≈ ' : ''}{r.u === '%' ? fmt(r.v) + ' %' : r.u === 's' ? fmt(r.v) + ' s' : num(Math.round(r.v))}</b>
                   </div>
                 {/each}
               {/if}
@@ -329,11 +347,14 @@
         <div class="pf">
           <!-- svelte-ignore a11y_autofocus -->
           <input type="search" placeholder={tx('Name filtern …', 'Filter by name …', 'Filtrer …')} bind:value={q} oninput={() => (shown = 60)} autofocus />
-          <select bind:value={minQ}>
-            <option value={0}>{tx('Jede Qualität', 'Any quality', 'Toute qualité')}</option>
-            {#each [3, 4, 5, 6] as qq}<option value={qq}>≥ {QUALITY[qq][app.lang] || QUALITY[qq].en}</option>{/each}
-          </select>
           <label class="chk"><input type="checkbox" bind:checked={onlyWearable} /> {tx('Nur tragbare', 'Wearable only', 'Portables seulement')}</label>
+        </div>
+        <div class="pf2" oninput={() => (shown = 60)} onchange={() => (shown = 60)}>
+          <div class="fg"><div class="rng"><input type="number" min="0" bind:value={fil.il0} /><span>-</span><input type="number" min="0" bind:value={fil.il1} /></div><small>{tx('Gegenstandsstufe', 'Item level', 'Niveau d’objet')}</small></div>
+          <div class="fg"><div class="rng"><input type="number" min="0" max="50" bind:value={fil.rl0} /><span>-</span><input type="number" min="0" max="50" bind:value={fil.rl1} /></div><small>{tx('Benötigte Stufe', 'Required level', 'Niveau requis')}</small></div>
+          <div class="fg"><select bind:value={fil.q}><option value=""></option>{#each [1, 2, 3, 4, 5, 6, 7] as qq}<option value={String(qq)}>{QUALITY[qq][app.lang] || QUALITY[qq].en}</option>{/each}</select><small>{tx('Qualität', 'Quality', 'Qualité')}</small></div>
+          <div class="fg"><select bind:value={fil.src}><option value=""></option>{#each Object.entries(SOURCES) as [k, v]}<option value={k}>{v[app.lang] || v.en}</option>{/each}</select><small>{tx('Quelle', 'Source', 'Source')}{fil.src && !srcMap ? ' …' : ''}</small></div>
+          {#if fil.il0 !== '' || fil.il1 !== '' || fil.rl0 !== '' || fil.rl1 !== '' || fil.q !== '' || fil.src}<button class="btn" onclick={() => (fil = { il0: '', il1: '', rl0: '', rl1: '', q: '', src: '' })}>{tx('Zurücksetzen', 'Reset', 'Réinitialiser')}</button>{/if}
         </div>
         <div class="pl">
           <button class="pi none" onclick={() => choose(null)}>{tx('– leeren –', '– clear –', '– vider –')}</button>
@@ -429,6 +450,13 @@
   .note { color: var(--brand); }
 
   .veil { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); z-index: 100; display: grid; place-items: center; padding: 1rem; }
+  .pf2 { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: flex-start; padding: 0 .8rem .6rem; }
+  .fg { display: grid; justify-items: center; gap: .2rem; }
+  .fg small { color: var(--text-2); font-size: .8rem; }
+  .rng { display: flex; gap: .3rem; align-items: center; }
+  .rng input { width: 4.2rem; }
+  .fg select { min-width: 8.5rem; }
+  .pf2 input, .pf2 select { background: var(--surface-2); border: 1px solid var(--line); color: var(--text); border-radius: var(--r); padding: .35rem .4rem; }
   .pick { width: min(720px, 100%); max-height: 86vh; display: flex; flex-direction: column; background: var(--surface-1); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); }
   .ph { display: flex; justify-content: space-between; align-items: center; padding: .6rem .9rem; border-bottom: 1px solid var(--line); }
   .ph h2 { margin: 0; font-size: 1.25rem; }

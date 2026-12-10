@@ -174,8 +174,12 @@ FOCUS = [[5, 0, 1000.0], [107, 0, 0.011], [108, 0, 0.011]]
 CLASS_BASE = {3: FOCUS, 4: FOCUS, 7: FOCUS}
 # rating property -> [GameFormula, base property] (Bezgelor DamageCalculator @rating_formulas)
 RATINGS = {32: [1230, 104], 34: [1231, 102], 47: [1232, 127], 25: [1233, 137], 33: [1235, 101], 43: [1236, 105],
-           37: [1242, 157], 58: [1245, 164], 29: [1240, 154], 60: [1270, 112], 59: [1269, 122], 61: [1271, 195]}
-FORMULAS = sorted({f for f, _ in RATINGS.values()} | {1234, 1266})
+           37: [1242, 157], 58: [1245, 164], 29: [1240, 154], 60: [1270, 112], 59: [1269, 122], 61: [1271, 195],
+           57: [1243, 196], 56: [1243, 158]}  # Vigor/Intensity 1243: checked against the game's character sheet
+FORMULAS = sorted({f for f, _ in RATINGS.values()} | {1234, 1266, 1274})
+# further properties the character sheet reads (CC, cooldown, focus cost, shield, PvP, ratings without a known curve)
+SHEET_PROPS = {5, 6, 41, 48, 49, 56, 57, 62, 63, 64, 103, 107, 135, 136, 144, 145, 146, 147, 148, 149, 155, 156, 158, 165,
+               166, 167, 168, 169, 170, 175, 176, 177, 178, 196}
 
 JUNK = re.compile(r'^(deprecated?|test\b|zz|\[ph\])', re.I)  # placeholder and test items
 MACRO = re.compile(r'\$\((spell|eff)=(\d+)(?:\.([\w.]+))?\)')
@@ -379,6 +383,7 @@ def main():
         used_props.update(b['p'] for b in s['b'] if 'p' in b)
     used_props.update(p for p, *_ in BASE)
     used_props.update(RATINGS)
+    used_props.update(SHEET_PROPS)
     used_props.update(b for _, b in RATINGS.values())
     props = {}
     for p in sorted(used_props):
