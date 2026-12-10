@@ -175,7 +175,8 @@ CLASS_BASE = {3: FOCUS, 4: FOCUS, 7: FOCUS}
 # rating property -> [GameFormula, base property] (Bezgelor DamageCalculator @rating_formulas)
 RATINGS = {32: [1230, 104], 34: [1231, 102], 47: [1232, 127], 25: [1233, 137], 33: [1235, 101], 43: [1236, 105],
            37: [1242, 157], 58: [1245, 164], 29: [1240, 154], 60: [1270, 112], 59: [1269, 122], 61: [1271, 195],
-           57: [1243, 196], 56: [1243, 158]}  # Vigor/Intensity 1243: checked against the game's character sheet
+           57: [1243, 196], 56: [1243, 158], 6: [1237, 107], 63: [1241, 156]}
+# Vigor/Intensity 1243, Focus Recovery 1237, Reflect Chance 1241: checked against the game's character sheet
 FORMULAS = sorted({f for f, _ in RATINGS.values()} | {1234, 1266, 1274})
 # further properties the character sheet reads (CC, cooldown, focus cost, shield, PvP, ratings without a known curve)
 SHEET_PROPS = {5, 6, 41, 48, 49, 56, 57, 62, 63, 64, 103, 107, 135, 136, 144, 145, 146, 147, 148, 149, 155, 156, 158, 165,

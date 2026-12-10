@@ -134,6 +134,7 @@ export function sheet(meta, props, lvl) {
   // CC duration: modifier 165 minus the CC resilience curve (GameFormula 1274 on rating 64), 0 to 2 (Bezgelor CCResilience)
   const cc = Math.min(2, Math.max(0, P(165) - ratingValue(F(1274), lvl, P(64), 0)));
   // ratings whose client formula is not identified yet: base value only, marked (x) when the rating is not 0
+  const pvp = (rating, perPoint) => rating * perPoint * 50 / Math.max(lvl, 1) / 100;
   const pend = (l, base, rating) => pct(l, P(base), P(rating), P(rating) > 0);
   return {
     top: [
@@ -176,19 +177,20 @@ export function sheet(meta, props, lvl) {
         pct(['Kontrolldauer', 'CC Duration', 'Durée des contrôles'], cc, P(64)),
         pct(['Lebensraub', 'Lifesteal', 'Vol de vie'], rate(25), P(25)),
         { l: ['Fokusmenge', 'Focus Pool', 'Réserve de concentration'], v: P(5), u: '' },
-        pend(['Fokuserneuerung', 'Focus Recovery Rate', 'Régénération de concentration'], 107, 6),
+        pct(['Fokuserneuerung', 'Focus Recovery Rate', 'Régénération de concentration'], rate(6), P(6)),
         pct(['Fokuskostenmodifikator', 'Focus Cost Modifier', 'Modificateur de coût de concentration'], P(135)),
-        pend(['Reflexionschance', 'Reflect Chance', 'Chances de renvoi'], 156, 63),
+        pct(['Reflexionschance', 'Reflect Chance', 'Chances de renvoi'], rate(63), P(63)),
         pend(['Reflexionsschaden', 'Reflect Damage', 'Dégâts renvoyés'], 155, 62),
         pct(['Intensität', 'Intensity', 'Intensité'], rate(56), P(56)),
         pend(['Hoffnung', 'Hope', 'Espoir'], 148, 169),
       ] },
-      // PvP: what the client shows without PvP rating (75 % / 47.5 % / 25 %) plus the offsets 166/167;
-      // the effect of PvP Power/Defense rating is not identified yet (marked)
+      // PvP: 75 % / 47.5 % / 25 % without rating (+ offsets 166/167), then per point of PvP Power/Defense rating
+      // 0.0056 % (power, defense) and 0.0040 % (healing) at level 50: fitted to the game's character sheet
+      // (2,595 rating = 89.53 / 57.88 / 39.53 %); a soft cap at higher ratings is not known yet
       { l: ['PvP', 'PvP', 'JcJ'], rows: [
-        pct(['PvP-Kraft', 'PvP Power', 'Puissance JcJ'], 0.75 + P(166), P(48), P(48) > 0),
-        pct(['PvP-Heilung', 'PvP Healing', 'Soins JcJ'], 0.475 + P(166), P(48), P(48) > 0),
-        pct(['PvP-Verteidigung', 'PvP Defense', 'Défense JcJ'], 0.25 + P(167), P(49), P(49) > 0),
+        pct(['PvP-Kraft', 'PvP Power', 'Puissance JcJ'], 0.75 + P(166) + pvp(P(48), 0.0056), P(48)),
+        pct(['PvP-Heilung', 'PvP Healing', 'Soins JcJ'], 0.475 + P(166) + pvp(P(48), 0.0040), P(48)),
+        pct(['PvP-Verteidigung', 'PvP Defense', 'Défense JcJ'], 0.25 + P(167) + pvp(P(49), 0.0056), P(49)),
       ] },
     ],
   };
@@ -198,8 +200,11 @@ export function sheet(meta, props, lvl) {
 const DEFAULTS = { 127: 1.5, 135: 1, 136: 1, 165: 1, 176: 0.25, 177: 500, 178: 2500, 107: 0.011, 108: 0.011 };
 // GameFormula rows the gear data may leave out (older meta.json)
 // Vigor and Intensity: GameFormula 1243 (checked against the game: 347 Vigor = 0.97 %, 487 Intensity = 1.36 % at level 50)
-const RATINGS = { 57: [1243, 196], 56: [1243, 158] };
+// Focus Recovery 1237 (200 = +0.04 %), Reflect Chance 1241 (200 = 1.00 %), both checked against the game
+const RATINGS = { 57: [1243, 196], 56: [1243, 158], 6: [1237, 107], 63: [1241, 156] };
 const FORMULAS = {
+  1237: { dataint0: 0, dataint01: 100, datafloat0: 50, datafloat01: 0.0002, datafloat02: 1.5, datafloat03: 2000 },
+  1241: { dataint0: 0, dataint01: 100, datafloat0: 50, datafloat01: 0.005, datafloat02: 100, datafloat03: 3000 },
   1243: { dataint0: 0, dataint01: 500, datafloat0: 50, datafloat01: 0.0028, datafloat02: 30, datafloat03: 5000 },
   1266: { datafloat0: 0.25, datafloat01: 0.25 },
   1274: { dataint0: 0, dataint01: 40, datafloat0: 50, datafloat01: 0.005, datafloat02: 25, datafloat03: 3500 },
