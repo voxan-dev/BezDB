@@ -279,7 +279,7 @@
 
           <div class="four">
             {#each sh.top as s}
-              <div class="big4" title={L3(s.l)}>
+              <div class="big4" title={L3(s.l) + (s.r != null ? ' · ' + tx('Wert', 'Rating', 'Indice') + ': ' + fmt(s.r) : '')}>
                 <span class="i4 {s.icon}" aria-hidden="true"></span>
                 <b>{num(Math.round(s.v))}</b>
                 <small>{L3(s.l)}</small>
@@ -295,8 +295,8 @@
               <button class="gh" onclick={() => (open[gi] = !open[gi])}>{L3(g.l)}<span>{open[gi] ? '+' : '–'}</span></button>
               {#if !open[gi]}
                 {#each g.rows as r}
-                  <div class="row" title={r.r ? tx('Wert', 'Rating', 'Indice') + ': ' + num(Math.round(r.r)) : ''}>
-                    <span>{L3(r.l)}</span><b>{r.u === '%' ? fmt(r.v) + ' %' : r.u === 's' ? fmt(r.v) + ' s' : num(Math.round(r.v))}</b>
+                  <div class="row" title={(r.r ? tx('Wert', 'Rating', 'Indice') + ': ' + num(Math.round(r.r)) : '') + (r.x ? ' · ' + tx('Wirkung des Werts noch nicht berechnet', 'Effect of the rating not computed yet', 'Effet de l’indice pas encore calculé') : '')}>
+                    <span>{L3(r.l)}</span><b>{r.x ? '≈ ' : ''}{r.u === '%' ? fmt(r.v) + ' %' : r.u === 's' ? fmt(r.v) + ' s' : num(Math.round(r.v))}</b>
                   </div>
                 {/each}
               {/if}
