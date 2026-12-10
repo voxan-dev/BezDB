@@ -265,6 +265,7 @@ export const TOOLS = {
   compare: { group: 'tools', de: 'Vergleich (Merkliste)', en: 'Compare (watch list)', fr: 'Comparaison (liste)' },
   media: { group: 'tools', de: 'Musik & Videos', en: 'Music & videos', fr: 'Musique et vidéos' },
   allmounts: { group: 'database', de: 'Alle Reittiere (3D)', en: 'All mounts (3D)', fr: 'Toutes les montures (3D)' },
+  patchnotes: { group: 'database', de: 'Patchnotes 2014–2017', en: 'Patch notes 2014–2017', fr: 'Notes de mise à jour 2014–2017' },
 };
 
 /** Item list shows these links in the home grid next to the main entry. */
