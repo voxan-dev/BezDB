@@ -63,7 +63,7 @@
       const pos = new Float32Array(nv * 3);
       for (let i = 0; i < pos.length; i++) pos[i] = p16[i] * meta.scale;
       const maps = await Promise.all(meta.tex.map((t) => (typeof t === 'string' ? objTex(t) : null)));
-      const skip = new Set([...(meta.fx || []), ...(meta.add || []), ...(meta.b1 || [])]);
+      const skip = new Set([...(meta.fx || []), ...(meta.add || [])]);
       const mats = maps.map((m) => new THREE.MeshStandardMaterial(m ? { map: m, roughness: 0.6, metalness: 0.15, side: THREE.DoubleSide } : { color: 0x9a948c, roughness: 0.5, side: THREE.DoubleSide }));
       if (!mats.length) mats.push(new THREE.MeshStandardMaterial({ color: 0x9a948c }));
       // pieces far from the biggest one (markers, effects, hidden variants) stay out, like the item page
@@ -119,34 +119,37 @@
     const G = boneWorld(d.body.skel, stand ? 's' : 'd', bodyType);
     const o = d.body.skel[0].o;
     const back = o ? new THREE.Matrix4().makeTranslation(-o[0], -o[1], -o[2]) : new THREE.Matrix4();
-    // the stand pose has open hands. Small weapons (pistols, claws, knives) hang from the hand, tip down
-    // and a little forward, turned only as far as needed from the hand's frame. Long ones (two-handed
-    // swords, heavy guns) go on the back like a sheathed weapon in game: diagonal, grip over the right
-    // shoulder (the body has no sheath bones; neck and spine give the place)
+    // one-handed weapons (pistols, claws, resonators, psyblades) sit in the hand bone's frame as the game
+    // attaches them; two-handed swords and heavy guns (weapon.back) go on the back like a sheathed weapon:
+    // diagonal, grip over the right shoulder (the body has no sheath bones; neck and spine give the place)
     const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
     const box = bodyBox?.box;
     const height = box ? box.max.y - box.min.y : 2;
     const at = (id) => { const k = d.body.skel.findIndex((b) => b.id === id); return k < 0 ? null : new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().copy(back).multiply(G[k])); };
+    const neck = at(62), spine = at(1);
     for (const m of wroot.children) {
       const i = d.body.skel.findIndex((b) => b.id === m.userData.bone);
       m.visible = i >= 0;
       if (i < 0) continue;
-      new THREE.Matrix4().copy(back).multiply(G[i]).decompose(p, q, sc);
-      const L = (m.userData.len || 1) * sc.x;
-      const neck = at(62), spine = at(1);
-      if (L > height * 0.42 && neck && spine && box) {
+      const hand = new THREE.Matrix4().copy(back).multiply(G[i]);
+      if (weapon?.back && neck && spine && box) {
         if (m.userData.bone !== HAND_RT) { m.visible = false; continue; }
+        hand.decompose(p, q, sc);
+        const L = (m.userData.len || 1) * sc.x;
         const tip = new THREE.Vector3(0.42, -1, 0).normalize();   // towards the left hip (model faces +z)
         const mid = neck.clone().lerp(spine, 0.45);
         mid.z = box.min.z - height * 0.06;
-        const rot = new THREE.Quaternion().setFromUnitVectors(m.userData.dir, tip);
-        m.matrix.compose(mid.addScaledVector(tip, -L * 0.45), rot, sc);
-        continue;
-      }
-      const v = Math.min(L * 0.96, Math.max(p.y - (box?.min.y ?? 0), 0.05) * 0.92);
-      const down = new THREE.Vector3(0, -v, Math.max(Math.sqrt(Math.max(L * L - v * v, 0)), L * 0.28)).normalize();
-      const turn = new THREE.Quaternion().setFromUnitVectors(m.userData.dir.clone().applyQuaternion(q), down);
-      m.matrix.compose(p, turn.multiply(q), sc);
+        m.matrix.compose(mid.addScaledVector(tip, -L * 0.45), new THREE.Quaternion().setFromUnitVectors(m.userData.dir, tip), sc);
+      } else if (m.userData.bone === HAND_LF) {
+        // the left hand's attach frame is not a mirror of the right one (claws would lie along the
+        // forearm): the left weapon is the right one mirrored across the body, moved to the left hand
+        const ri = d.body.skel.findIndex((b) => b.id === HAND_RT);
+        if (ri < 0) { m.matrix.copy(hand); continue; }
+        const right = new THREE.Matrix4().copy(back).multiply(G[ri]);
+        const mir = new THREE.Matrix4().makeScale(-1, 1, 1).multiply(right);
+        const pl = new THREE.Vector3().setFromMatrixPosition(hand), pm = new THREE.Vector3().setFromMatrixPosition(mir);
+        m.matrix.copy(new THREE.Matrix4().makeTranslation(pl.x - pm.x, pl.y - pm.y, pl.z - pm.z).multiply(mir));
+      } else m.matrix.copy(hand);
     }
   }
 
