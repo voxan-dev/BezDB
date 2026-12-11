@@ -124,8 +124,9 @@
   const cls = $derived(meta?.classes.find((c) => c.id === b.cls));
   const race = $derived(meta?.races.find((r) => r.id === b.race));
   const items = $derived(Object.fromEntries(Object.entries(b.items).map(([k, id]) => [k, byId(k, id)]).filter(([, v]) => v)));
-  // Warrior (two-handed sword) and Engineer (heavy gun) carry the weapon on the back, the others in hand
-  const weaponShown = $derived(items.weapon ? { id: b.items.weapon, l: !!items.weapon.wl, back: b.cls === 1 || b.cls === 2 } : null);
+  // Warrior (two-handed sword), Engineer (heavy gun) and Esper (psyblade) carry the weapon on the back;
+  // Medic resonators and Spellslinger pistols are modelled the other way round in the hand (turned 180°)
+  const weaponShown = $derived(items.weapon ? { id: b.items.weapon, l: !!items.weapon.wl, back: [1, 2, 3].includes(b.cls), flip: b.cls === 4 || b.cls === 7 } : null);
   const runeMap = $derived(Object.fromEntries(Object.entries(b.runes).map(([k, ids]) => [k, (ids || []).map((id) => (id ? runeById(id) : null))])));
   const tot = $derived(meta ? totals(meta, b, items, runeMap) : null);
   const sh = $derived(meta && tot ? sheet(meta, tot.props, b.lvl) : null);

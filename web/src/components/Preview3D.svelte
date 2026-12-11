@@ -33,6 +33,7 @@
 
   // ---- weapon: the item's model from objects/ (build_objects.py), held at ATT_HAND_RT / ATT_HAND_LF ----
   const HAND_RT = 59, HAND_LF = 58;
+  const FLIP = new THREE.Matrix4().makeRotationZ(Math.PI);   // half turn in the hand (pistols, resonators)
   let objIdx = null, wroot = null, wtoken = 0;
   const wCache = new Map(), otexCache = new Map();
   const objIndex = () => (objIdx ||= fetch(D + 'objects/index.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
@@ -91,7 +92,17 @@
       }
       const len = Math.sqrt(far);
       if (far) dir.normalize(); else dir.set(0, 0, 1);
-      return { geo, mats, dir, len };
+      // and its widest direction across that axis (blade width, a psyblade's floating pieces)
+      const kept = new THREE.Box3(), v = new THREE.Vector3(), wide = new THREE.Vector3(1, 0, 0);
+      let wmax = 0;
+      for (const k of idx) {
+        v.set(pos[3 * k], pos[3 * k + 1], pos[3 * k + 2]);
+        kept.expandByPoint(v);
+        const perp = v.clone().addScaledVector(dir, -v.dot(dir)), l2 = perp.lengthSq();
+        if (l2 > wmax) { wmax = l2; wide.copy(perp); }
+      }
+      if (wmax) wide.normalize();
+      return { geo, mats, dir, len, wide, center: kept.getCenter(new THREE.Vector3()) };
     })());
     return wCache.get(id);
   }
@@ -107,6 +118,8 @@
         m.userData.bone = bone;
         m.userData.dir = w.dir;
         m.userData.len = w.len;
+        m.userData.center = w.center;
+        m.userData.wide = w.wide;
         wroot.add(m);
       }
     }
@@ -132,20 +145,30 @@
       m.visible = i >= 0;
       if (i < 0) continue;
       const hand = new THREE.Matrix4().copy(back).multiply(G[i]);
+      if (weapon?.flip) hand.multiply(FLIP);
       if (weapon?.back && neck && spine && box) {
         if (m.userData.bone !== HAND_RT) { m.visible = false; continue; }
         hand.decompose(p, q, sc);
         const L = (m.userData.len || 1) * sc.x;
         const tip = new THREE.Vector3(0.42, -1, 0).normalize();   // towards the left hip (model faces +z)
-        const mid = neck.clone().lerp(spine, 0.45);
-        mid.z = box.min.z - height * 0.06;
-        m.matrix.compose(mid.addScaledVector(tip, -L * 0.45), new THREE.Quaternion().setFromUnitVectors(m.userData.dir, tip), sc);
+        // the weapon's middle on the upper back, reaching diagonally across it
+        const mid = neck.clone().lerp(spine, 0.5);
+        mid.z = box.min.z - height * 0.05;
+        const rot = new THREE.Quaternion().setFromUnitVectors(m.userData.dir, tip);
+        // turn about the long axis so the widest side lies flat against the back, not through the body
+        const w2 = m.userData.wide.clone().applyQuaternion(rot), flat = new THREE.Vector3().crossVectors(tip, new THREE.Vector3(0, 0, 1)).normalize();
+        w2.addScaledVector(tip, -w2.dot(tip)).normalize();
+        const ang = Math.atan2(new THREE.Vector3().crossVectors(w2, flat).dot(tip), w2.dot(flat));
+        rot.premultiply(new THREE.Quaternion().setFromAxisAngle(tip, ang));
+        const c = m.userData.center.clone().multiply(sc).applyQuaternion(rot);
+        m.matrix.compose(mid.sub(c), rot, sc);
       } else if (m.userData.bone === HAND_LF) {
         // the left hand's attach frame is not a mirror of the right one (claws would lie along the
         // forearm): the left weapon is the right one mirrored across the body, moved to the left hand
         const ri = d.body.skel.findIndex((b) => b.id === HAND_RT);
         if (ri < 0) { m.matrix.copy(hand); continue; }
         const right = new THREE.Matrix4().copy(back).multiply(G[ri]);
+        if (weapon?.flip) right.multiply(FLIP);
         const mir = new THREE.Matrix4().makeScale(-1, 1, 1).multiply(right);
         const pl = new THREE.Vector3().setFromMatrixPosition(hand), pm = new THREE.Vector3().setFromMatrixPosition(mir);
         m.matrix.copy(new THREE.Matrix4().makeTranslation(pl.x - pm.x, pl.y - pm.y, pl.z - pm.z).multiply(mir));
