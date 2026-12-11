@@ -23,7 +23,10 @@ const LEGEND = 'Keys: n = English name, nd = German, nf = French; sd/dd/fd = Ger
   'Jabbithole database), a = amount, p/cu = price/currency id. References to other entries are {t: type, id, n, ...}; ' +
   'their page is ' + SITE + '<t>/<id>. Item src letters: d drop, v vendor, q quest, c crafted, b container, ' +
   'h challenge, f reputation, s salvage. Creature flags: v vendor, t trainer, r rare, h harvestable, x veteran, ' +
-  'q quest giver, o object.';
+  'q quest giver, o object. locations = spots where a creature/object (also challenges, path missions) was ' +
+  'seen in the Jabbithole archive, as [x, z] world coordinates (x grows east, z grows south, height left out), ' +
+  'up to 150 per creature; mapBounds = edges of its zone map {west, north, east, south} in ' +
+  'the same units, to say where on the map a spot is.';
 
 const TOOLS = [
   {
@@ -47,7 +50,7 @@ const TOOLS = [
     name: 'get',
     title: 'Show an entry',
     description: 'All data of one entry: e.g. an item with stats, drop sources, vendors and quest rewards; a creature ' +
-      'with zone, level, drops and quests; a quest with givers, objectives and rewards; a zone with its creatures and ' +
+      'with zone, level, drops, quests and the spots where it was seen (locations); a quest with givers, objectives and rewards; a zone with its creatures and ' +
       'quests. ' + LEGEND,
     inputSchema: {
       type: 'object',
