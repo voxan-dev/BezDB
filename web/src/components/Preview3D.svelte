@@ -33,7 +33,7 @@
 
   // ---- weapon: the item's model from objects/ (build_objects.py), held at ATT_HAND_RT / ATT_HAND_LF ----
   const HAND_RT = 59, HAND_LF = 58;
-  const FLIP = new THREE.Matrix4().makeRotationZ(Math.PI);   // half turn in the hand (pistols, resonators)
+  const FLIP = new THREE.Matrix4().makeRotationY(Math.PI);   // half turn in the hand so pistols and resonators point forward
   let objIdx = null, wroot = null, wtoken = 0;
   const wCache = new Map(), otexCache = new Map();
   const objIndex = () => (objIdx ||= fetch(D + 'objects/index.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
