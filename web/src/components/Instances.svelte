@@ -78,7 +78,7 @@
       {@const w = web[inst.slug]}
       <section class="card">
         <h2>{tx('Hintergrund', 'Background', 'Contexte')}</h2>
-        <p class="story">{app.lang === 'de' ? w.de : w.en}</p>
+        <p class="story">{w[app.lang] || w.en}</p>
         <p class="src">{tx('Zusammengefasst aus', 'Summarised from', 'Résumé d’après')}: {#each w.src as q, i}{#if i}{', '}{/if}<a href={q.u} target="_blank" rel="noopener">{q.t}</a>{/each}</p>
       </section>
     {/if}
