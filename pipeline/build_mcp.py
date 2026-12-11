@@ -10,7 +10,8 @@ too little to parse search.json (16 MB) or a 800 KB detail bucket. So everything
 into pieces of a few dozen KB that the Worker can load and parse quickly:
 
   mcp/s/<key>.json            search shards: every name word (en/de/fr) -> shard of its first 3 letters
-  mcp/d/<type>/<n>.json       detail records, ~40 per file, coordinates dropped, lookup ids resolved
+  mcp/d/<type>/<n>.json       detail records, ~40 per file, lookup ids resolved; the map points (coords) are
+                              kept as "locations" [[x, z], ...] with the zone map edges as "mapBounds"
   mcp/l/<type>/<group>.json   list rows for browsing, split by a group column (items: category, ...);
                               a big group is cut into level bands: <group>~<band>.json (band 50 = level 50-59)
   mcp/l/<type>/_groups.json   the groups of a type with names, counts and bands
@@ -35,8 +36,8 @@ SPELL_CLASSES = {1: 'Warrior', 2: 'Engineer', 3: 'Esper', 4: 'Spellslinger', 5: 
                  36: 'Warrior', 37: 'Engineer', 38: 'Esper', 39: 'Medic', 40: 'Creature'}
 # types whose list is split by a column (otherwise one file "all")
 GROUP_BY = {'items': 'cat', 'creatures': 'zone', 'spells': 'cls', 'schematics': 'skill', 'achievements': 'grp'}
-# detail fields left out (map drawing data, Jabbithole bookkeeping)
-DROP = {'coords', 'map', 'mapPts', 'preview_data', 'material_cache', 'random_properties'}
+# detail fields left out (map drawing data, Jabbithole bookkeeping); coords and map become locations/mapBounds
+DROP = {'mapPts', 'preview_data', 'material_cache', 'random_properties'}
 # id fields of item details -> lookup table
 ITEM_IDS = {'item_family_id': ('family', 'item_families'), 'item_category_id': ('category', 'item_categories'),
             'item_type_id': ('itemType', 'item_types'), 'item_slot_id': ('slot', 'item_slots')}
@@ -53,6 +54,17 @@ def norm(s):
 
 def key_of(word):
     return word[:3]
+
+
+def locations(rec):
+    """coords (Jabbithole sightings, [x, z] world units) -> locations without repeats; the zone map
+    ([folder, west, north, east, south]) -> mapBounds, so a point can be placed on the zone map"""
+    pts, m = rec.pop('coords', None), rec.pop('map', None)
+    if pts:
+        seen = set()
+        rec['locations'] = [p for p in pts if tuple(p) not in seen and not seen.add(tuple(p))]
+    if pts and m and len(m) == 5:
+        rec['mapBounds'] = dict(zip(('west', 'north', 'east', 'south'), m[1:]))
 
 
 def dump(obj, path):
@@ -117,6 +129,7 @@ def main():
                 continue
             for sid, rec in json.load(open(p, encoding='utf-8')).items():
                 rec = {k: v for k, v in rec.items() if k not in DROP}
+                locations(rec)
                 if t == 'items':
                     for f, (nk, table) in ITEM_IDS.items():
                         if f in rec and name_of(table, rec[f]):
