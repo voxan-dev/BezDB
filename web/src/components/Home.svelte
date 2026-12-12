@@ -7,7 +7,8 @@
   import NewsGallery from './NewsGallery.svelte';
   import NewsRail from './NewsRail.svelte';
   import { L, num, tx } from '../lib/i18n.js';
-  import { TYPES, GROUPS, TOOLS, HOME_LINKS } from '../lib/types.js';
+  import { TYPES, GROUPS, TOOLS, HOME_LINKS, sections } from '../lib/types.js';
+  import { app } from '../lib/state.svelte.js';
   import { nm, recent } from '../lib/state.svelte.js';
 
   let counts = $state({});
@@ -64,11 +65,18 @@
   <div class="cols">
     <section class="db">
       <h2 class="sec-h">{L(GROUPS[0])}</h2>
-      <ul class="dir two">
-        {#each entries('database') as [k, v]}
-          <li><a href="#/{k}">{L(v)}</a>{#if counts[k]}<span class="c">{num(counts[k])}</span>{/if}</li>
+      <div class="secs">
+        {#each sections(app.lang) as sec}
+          <div class="sec">
+            <h3>{L(sec)}</h3>
+            <ul class="dir">
+              {#each sec.entries as [k, v]}
+                <li><a href="#/{k}">{L(v)}</a>{#if counts[k]}<span class="c">{num(counts[k])}</span>{/if}</li>
+              {/each}
+            </ul>
+          </div>
         {/each}
-      </ul>
+      </div>
     </section>
 
     <section>
@@ -122,7 +130,9 @@
   .cols { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 2.4rem; align-items: start; }
   .sec-h:not(:first-child) { margin-top: 1.8rem; }
   .dir { list-style: none; margin: 0; padding: 0; }
-  .dir.two { columns: 2; column-gap: 2.4rem; }
+  .secs { columns: 2; column-gap: 2.4rem; }
+  .sec { break-inside: avoid; padding-bottom: 1rem; }
+  .sec h3 { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--brand); margin: 0 0 .2rem; font-weight: 600; }
   .dir li { display: flex; justify-content: space-between; gap: 1rem; padding: .28rem 0; border-bottom: 1px solid var(--line-soft); break-inside: avoid; }
   .dir a { color: var(--text); }
   .dir a:hover { color: var(--accent); }
@@ -132,5 +142,5 @@
   .recent a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .small { font-size: .85rem; }
   @media (max-width: 960px) { .cols { grid-template-columns: 1fr 1fr; } .db { grid-column: 1 / -1; } }
-  @media (max-width: 600px) { .cols { grid-template-columns: 1fr; } .dir.two { columns: 1; } }
+  @media (max-width: 600px) { .cols { grid-template-columns: 1fr; } .secs { columns: 1; } }
 </style>

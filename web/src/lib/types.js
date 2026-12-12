@@ -272,6 +272,39 @@ export const TOOLS = {
   patchnotes: { group: 'database', de: 'Patchnotes 2014–2017', en: 'Patch notes 2014–2017', fr: 'Notes de mise à jour 2014–2017' },
 };
 
+// The database menu, in sections. Inside a section the first `pin` entries keep their order
+// (instances are opened most), the rest are sorted by their name in the page language.
+// `col` is the menu column. Path episodes and the 3D mount gallery are no menu entries of their own:
+// they are tabs of Path missions and Mounts (VIEW_TABS); their pages and links stay as they were.
+export const SECTIONS = [
+  { key: 'gear', col: 0, de: 'Ausrüstung & Gegenstände', en: 'Gear & items', fr: 'Équipement et objets', keys: ['items', 'schematics', 'sets', 'dyes', 'currencies'] },
+  { key: 'world', col: 0, de: 'Welt', en: 'World', fr: 'Monde', keys: ['zones', 'creatures', 'events', 'datacubes'] },
+  { key: 'content', col: 1, de: 'Inhalte', en: 'Content', fr: 'Contenu', pin: 4, keys: ['dungeons', 'adventures', 'raids', 'shiphands', 'quests', 'contracts', 'challenges', 'missions'] },
+  { key: 'collect', col: 2, de: 'Sammeln & Belohnungen', en: 'Collections & rewards', fr: 'Collections et récompenses', keys: ['achievements', 'titles', 'mounts', 'pets', 'flairs', 'factions'] },
+  { key: 'game', col: 2, de: 'Spielmechanik & Archiv', en: 'Game mechanics & archive', fr: 'Mécanique de jeu et archives', keys: ['spells', 'patchnotes'] },
+];
+
+/** Sections with their entries ([key, def]) in menu order for a language. */
+export function sections(lang) {
+  const name = (v) => v[lang] || v.en;
+  return SECTIONS.map((s) => {
+    const e = s.keys.map((k) => [k, TYPES[k] || TOOLS[k]]);
+    const pin = s.pin || 0;
+    return { ...s, entries: [...e.slice(0, pin), ...e.slice(pin).sort((a, b) => name(a[1]).localeCompare(name(b[1]), lang))] };
+  });
+}
+
+/** Pages shown as tabs of one menu entry: the page key -> the tabs (key, label). */
+const MISSION_TABS = [
+  { k: 'missions', de: 'Missionen', en: 'Missions', fr: 'Missions' },
+  { k: 'episodes', de: 'Episoden', en: 'Episodes', fr: 'Épisodes' },
+];
+const MOUNT_TABS = [
+  { k: 'mounts', de: 'Liste', en: 'List', fr: 'Liste' },
+  { k: 'allmounts', de: 'Alle in 3D', en: 'All in 3D', fr: 'Toutes en 3D' },
+];
+export const VIEW_TABS = { missions: MISSION_TABS, episodes: MISSION_TABS, mounts: MOUNT_TABS, allmounts: MOUNT_TABS };
+
 /** Item list shows these links in the home grid next to the main entry. */
 export const HOME_LINKS = {
   items: [{ de: 'Endgame-Beute', en: 'Endgame loot', fr: 'Butin de fin de jeu', q: 'ilvl=60-' }],
