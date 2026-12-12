@@ -7,10 +7,12 @@
   import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
   import { decodeTex } from '../lib/wstex.js';
   import { app } from '../lib/state.svelte.js';
+  import { light3D } from '../lib/device.js';
 
   let { kind, id, bare = false, spin = false, height = null } = $props();
   const de = $derived(app.lang === 'de');
   let host, renderer, scene, camera, controls, root;
+  let dirty = true;   // the picture needs drawing again
   let state = $state('loading'); // loading | ok | none
   let token = 0;
 
@@ -198,6 +200,7 @@
     camera.position.copy(c).addScaledVector(new THREE.Vector3(0.8, 0.45, 1).normalize(), r * 1.9);
     controls.minDistance = r * 0.2; controls.maxDistance = r * 8;
     controls.update();
+    dirty = true;
     state = 'ok';
   }
 
@@ -218,8 +221,9 @@
   };
 
   onMount(() => {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    const light = light3D();
+    renderer = new THREE.WebGLRenderer({ antialias: !light, alpha: true, powerPreference: light ? 'low-power' : 'default' });
+    renderer.setPixelRatio(Math.min(light ? 1.5 : 2, window.devicePixelRatio));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     // closer to the game's look: filmic tone curve, warm sun, neutral sky (no coloured rim light)
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -235,11 +239,23 @@
     root = new THREE.Group(); scene.add(root);
     const resize = () => {
       const w = host.clientWidth, h = host.clientHeight;
-      renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true;
     };
     const ro = new ResizeObserver(resize); ro.observe(host); resize();
-    renderer.setAnimationLoop(() => { for (const t of drift) t.offset.y += 0.0015; controls.update(); renderer.render(scene, camera); });
-    return () => { ro.disconnect(); renderer.setAnimationLoop(null); renderer.dispose(); controls.dispose(); };
+    // draw only when something moves (turning, damping after a drag, snow, a new model) and only while
+    // the view is on screen and the tab is visible: an idle model costs no frames
+    controls.addEventListener('change', () => (dirty = true));
+    const frame = () => {
+      for (const t of drift) t.offset.y += 0.0015;
+      controls.update();
+      if (dirty || drift.size || controls.autoRotate) { renderer.render(scene, camera); dirty = false; }
+    };
+    let onScreen = true;
+    const run = () => renderer.setAnimationLoop(onScreen && !document.hidden ? frame : null);
+    const io = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; run(); }); io.observe(host);
+    document.addEventListener('visibilitychange', run);
+    run();
+    return () => { ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', run); renderer.setAnimationLoop(null); renderer.dispose(); controls.dispose(); };
   });
 
   $effect(() => { kind; id; if (renderer) load(); });
