@@ -1,7 +1,7 @@
 <script>
   import { app, setLang, setSub } from './lib/state.svelte.js';
   import { t, L, tx } from './lib/i18n.js';
-  import { TYPES, GROUPS, TOOLS } from './lib/types.js';
+  import { TYPES, GROUPS, TOOLS, sections } from './lib/types.js';
   import Search from './components/Search.svelte';
   import Home from './components/Home.svelte';
   import ListPage from './components/ListPage.svelte';
@@ -62,6 +62,9 @@
   const ordered = (arr) => [...arr].sort((a, b) => rank(a) - rank(b) || nm(a.o).localeCompare(nm(b.o), app.lang));
   const byName = (arr, f) => [...arr].sort((a, b) => f(a).localeCompare(f(b), app.lang));
 
+  const secs = $derived(sections(app.lang));
+  const cols = $derived([0, 1, 2].map((c) => secs.filter((x) => x.col === c)));
+
   const parts = $derived(app.route.parts);
   const type = $derived(parts[0]);
   let menu = $state(null);
@@ -76,6 +79,80 @@
 
 <svelte:window onclick={(e) => { if (!e.target.closest?.('.nav')) menu = null; }} />
 
+{#snippet entry(k, v)}
+  {#if k === 'items' && tree}
+    <div class="fly">
+      <a href="#/items" onclick={() => (menu = null)}>{L(v)}<span class="arr">▸</span></a>
+      <div class="subm">
+        <div class="sh">{tx('Kategorien', 'Categories', 'Catégories')}</div>
+        {#each tree as f}
+          {@const one = f.cats.length === 1 ? f.cats[0] : null}
+          <div class="fly">
+            <a href="#/items?fam={f.id}" onclick={() => (menu = null)}>{nm(f.o)}{#if f.cats.length > 1 || one?.slots.length > 1}<span class="arr">▸</span>{/if}</a>
+            {#if f.cats.length > 1}
+              <div class="subm">
+                {#each byName(f.cats, catName) as c}
+                  <div class="fly">
+                    <a href="#/items?fam={f.id}&cat={c.id}" onclick={() => (menu = null)}>{catName(c)}{#if c.slots.length > 1}<span class="arr">▸</span>{/if}</a>
+                    {#if c.slots.length > 1}
+                      <div class="subm">
+                        {#each ordered(c.slots) as sl}<a href="#/items?{sl.q}" onclick={() => (menu = null)}>{nm(sl.o)}</a>{/each}
+                      </div>
+                    {/if}
+                  </div>
+                {/each}
+              </div>
+            {:else if one?.slots.length > 1}
+              <div class="subm">
+                {#each ordered(one.slots) as sl}<a href="#/items?{sl.q}" onclick={() => (menu = null)}>{nm(sl.o)}</a>{/each}
+              </div>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    </div>
+  {:else}
+    <a href="#/{k}" onclick={() => (menu = null)}>{L(v)}</a>
+  {/if}
+{/snippet}
+
+{#snippet dentry(k, v)}
+  {#if k === 'items' && tree}
+    <details>
+      <summary>{L(v)}</summary>
+      <a class="all" href="#/items">{tx('Alle Gegenstände', 'All items', 'Tous les objets')}</a>
+      {#each tree as f}
+        {@const one = f.cats.length === 1 ? f.cats[0] : null}
+        {#if f.cats.length > 1 || one?.slots.length > 1}
+          <details class="in">
+            <summary>{nm(f.o)}</summary>
+            <a class="all" href="#/items?fam={f.id}">{tx('Alle', 'All', 'Tous')}: {nm(f.o)}</a>
+            {#if f.cats.length > 1}
+              {#each byName(f.cats, catName) as c}
+                {#if c.slots.length > 1}
+                  <details class="in">
+                    <summary>{catName(c)}</summary>
+                    <a class="all" href="#/items?fam={f.id}&cat={c.id}">{tx('Alle', 'All', 'Tous')}: {catName(c)}</a>
+                    {#each ordered(c.slots) as sl}<a href="#/items?{sl.q}">{nm(sl.o)}</a>{/each}
+                  </details>
+                {:else}
+                  <a href="#/items?fam={f.id}&cat={c.id}">{catName(c)}</a>
+                {/if}
+              {/each}
+            {:else}
+              {#each ordered(one.slots) as sl}<a href="#/items?{sl.q}">{nm(sl.o)}</a>{/each}
+            {/if}
+          </details>
+        {:else}
+          <a href="#/items?fam={f.id}">{nm(f.o)}</a>
+        {/if}
+      {/each}
+    </details>
+  {:else}
+    <a href="#/{k}">{L(v)}</a>
+  {/if}
+{/snippet}
+
 <header class="top">
   <div class="bar">
     <a class="logo" href="#/" aria-label="Datacube">
@@ -87,47 +164,25 @@
         <div class="nav-item">
           <button class:on={menu === g.key} onclick={() => (menu = menu === g.key ? null : g.key)}>{L(g)}<span class="car">▾</span></button>
           {#if menu === g.key}
-            <div class="menu" class:wide={g.key === 'database'}>
-              {#each Object.entries(TYPES).filter(([, v]) => v.group === g.key) as [k, v]}
-                {#if k === 'items' && tree}
-                  <div class="fly">
-                    <a href="#/items" onclick={() => (menu = null)}>{L(v)}<span class="arr">▸</span></a>
-                    <div class="subm">
-                      <div class="sh">{tx('Kategorien', 'Categories', 'Catégories')}</div>
-                      {#each tree as f}
-                        {@const one = f.cats.length === 1 ? f.cats[0] : null}
-                        <div class="fly">
-                          <a href="#/items?fam={f.id}" onclick={() => (menu = null)}>{nm(f.o)}{#if f.cats.length > 1 || one?.slots.length > 1}<span class="arr">▸</span>{/if}</a>
-                          {#if f.cats.length > 1}
-                            <div class="subm">
-                              {#each byName(f.cats, catName) as c}
-                                <div class="fly">
-                                  <a href="#/items?fam={f.id}&cat={c.id}" onclick={() => (menu = null)}>{catName(c)}{#if c.slots.length > 1}<span class="arr">▸</span>{/if}</a>
-                                  {#if c.slots.length > 1}
-                                    <div class="subm">
-                                      {#each ordered(c.slots) as sl}<a href="#/items?{sl.q}" onclick={() => (menu = null)}>{nm(sl.o)}</a>{/each}
-                                    </div>
-                                  {/if}
-                                </div>
-                              {/each}
-                            </div>
-                          {:else if one?.slots.length > 1}
-                            <div class="subm">
-                              {#each ordered(one.slots) as sl}<a href="#/items?{sl.q}" onclick={() => (menu = null)}>{nm(sl.o)}</a>{/each}
-                            </div>
-                          {/if}
-                        </div>
-                      {/each}
-                    </div>
+            {#if g.key === 'database'}
+              <div class="menu db">
+                {#each cols as col}
+                  <div class="mcol">
+                    {#each col as sec}
+                      <div class="sh">{L(sec)}</div>
+                      {#each sec.entries as [k, v]}{@render entry(k, v)}{/each}
+                    {/each}
                   </div>
-                {:else}
-                  <a href="#/{k}" onclick={() => (menu = null)}>{L(v)}</a>
-                {/if}
-              {/each}
+                {/each}
+              </div>
+            {:else}
+            <div class="menu">
+              {#each Object.entries(TYPES).filter(([, v]) => v.group === g.key) as [k, v]}{@render entry(k, v)}{/each}
               {#each Object.entries(TOOLS).filter(([, v]) => v.group === g.key) as [k, v]}
                 <a href="#/{k}" onclick={() => (menu = null)}>{L(v)}</a>
               {/each}
             </div>
+            {/if}
           {/if}
         </div>
       {/each}
@@ -159,45 +214,17 @@
       {#each GROUPS as g}
         <section>
           <h2>{L(g)}</h2>
-          {#each Object.entries(TYPES).filter(([, v]) => v.group === g.key) as [k, v]}
-            {#if k === 'items' && tree}
-              <details>
-                <summary>{L(v)}</summary>
-                <a class="all" href="#/items">{tx('Alle Gegenstände', 'All items', 'Tous les objets')}</a>
-                {#each tree as f}
-                  {@const one = f.cats.length === 1 ? f.cats[0] : null}
-                  {#if f.cats.length > 1 || one?.slots.length > 1}
-                    <details class="in">
-                      <summary>{nm(f.o)}</summary>
-                      <a class="all" href="#/items?fam={f.id}">{tx('Alle', 'All', 'Tous')}: {nm(f.o)}</a>
-                      {#if f.cats.length > 1}
-                        {#each byName(f.cats, catName) as c}
-                          {#if c.slots.length > 1}
-                            <details class="in">
-                              <summary>{catName(c)}</summary>
-                              <a class="all" href="#/items?fam={f.id}&cat={c.id}">{tx('Alle', 'All', 'Tous')}: {catName(c)}</a>
-                              {#each ordered(c.slots) as sl}<a href="#/items?{sl.q}">{nm(sl.o)}</a>{/each}
-                            </details>
-                          {:else}
-                            <a href="#/items?fam={f.id}&cat={c.id}">{catName(c)}</a>
-                          {/if}
-                        {/each}
-                      {:else}
-                        {#each ordered(one.slots) as sl}<a href="#/items?{sl.q}">{nm(sl.o)}</a>{/each}
-                      {/if}
-                    </details>
-                  {:else}
-                    <a href="#/items?fam={f.id}">{nm(f.o)}</a>
-                  {/if}
-                {/each}
-              </details>
-            {:else}
-              <a href="#/{k}">{L(v)}</a>
-            {/if}
-          {/each}
+          {#if g.key === 'database'}
+            {#each secs as sec}
+              <h3>{L(sec)}</h3>
+              {#each sec.entries as [k, v]}{@render dentry(k, v)}{/each}
+            {/each}
+          {:else}
+            {#each Object.entries(TYPES).filter(([, v]) => v.group === g.key) as [k, v]}{@render dentry(k, v)}{/each}
           {#each Object.entries(TOOLS).filter(([, v]) => v.group === g.key) as [k, v]}
             <a href="#/{k}">{L(v)}</a>
           {/each}
+          {/if}
         </section>
       {/each}
       <section class="opts">
@@ -276,7 +303,10 @@
   .car { font-size: .7em; margin-left: .35rem; opacity: .6; }
   .menu { position: absolute; top: calc(100% + 1px); left: 0; min-width: 220px; background: var(--surface-1); border: 1px solid var(--line);
     border-radius: var(--r); padding: .4rem; box-shadow: var(--shadow); display: grid; z-index: 60; }
-  .menu.wide { grid-template-columns: 1fr 1fr; min-width: 440px; }
+  .menu.db { grid-template-columns: repeat(3, minmax(max-content, 1fr)); gap: 0 .8rem; min-width: 660px; padding: .5rem .5rem .7rem; }
+  .mcol { display: grid; align-content: start; }
+  .mcol > .sh { white-space: nowrap; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--brand); padding: .7rem .7rem .3rem; }
+  .mcol > .sh:first-child { padding-top: .35rem; }
   .menu a { padding: .5rem .7rem; border-radius: 3px; color: var(--text-2); }
   .menu a:hover { background: var(--surface-3); color: var(--text); text-decoration: none; }
   .fly { position: relative; display: grid; }
@@ -311,6 +341,7 @@
   .burger svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .drawer { border-top: 1px solid var(--line); max-height: calc(100dvh - 57px); overflow-y: auto; padding: .4rem 1rem 1.5rem; background: #0c0b0a; }
   .drawer section { padding: .6rem 0; border-bottom: 1px solid var(--line); }
+  .drawer h3 { font-size: .78rem; color: var(--brand); margin: .8rem 0 0; font-weight: 600; }
   .drawer h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: .2rem 0 .3rem; }
   .drawer a, .drawer summary { display: block; padding: .6rem .2rem; color: var(--text); font-size: 1rem; cursor: pointer; }
   .drawer a:hover { text-decoration: none; color: var(--brand); }

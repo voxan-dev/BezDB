@@ -2,7 +2,8 @@
   import { list, meta } from '../lib/data.js';
   import { app, nm, altName } from '../lib/state.svelte.js';
   import { t, L, num, tx } from '../lib/i18n.js';
-  import { TYPES, QUALITY, FACTION, SOURCES, CREATURE_FLAGS } from '../lib/types.js';
+  import { TYPES, QUALITY, FACTION, SOURCES, CREATURE_FLAGS, VIEW_TABS } from '../lib/types.js';
+  import ViewTabs from './ViewTabs.svelte';
   import SaveStar from './SaveStar.svelte';
   import Icon from './Icon.svelte';
   import Money from './Money.svelte';
@@ -140,6 +141,7 @@
   <div class="head">
     <h1>{L(T)}</h1>
     {#if rows}<span class="total">{num(filtered.length)} {t('of')} {num(rows.length)}</span>{/if}
+    {#if VIEW_TABS[type]}<span class="vt"><ViewTabs cur={type} /></span>{/if}
   </div>
 
   <div class="filters card" class:open={showF}>
@@ -249,6 +251,7 @@
 
 <style>
   .head { display: flex; align-items: baseline; gap: .8rem; margin: 1.4rem 0 .6rem; }
+  .vt { margin-left: auto; align-self: center; }
   h1 { margin: 0; font-size: 2.2rem; line-height: 1; }
   .total { color: var(--muted); font-variant-numeric: tabular-nums; }
   .filters { display: flex; flex-wrap: wrap; gap: .7rem 1rem; align-items: flex-end; padding: .7rem 0 .9rem; margin-bottom: .4rem; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }

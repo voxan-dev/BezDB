@@ -5,6 +5,7 @@
   import { app, nm } from '../lib/state.svelte.js';
   import Icon from './Icon.svelte';
   import ModelView from './ModelView.svelte';
+  import ViewTabs from './ViewTabs.svelte';
 
   const de = $derived(app.lang === 'de');
   let list = $state(null);
@@ -23,7 +24,10 @@
 
 <div class="page">
   <nav class="crumbs"><a href="#/">Datacube</a><span>/</span><a href="#/mounts">{tx('Reittiere', 'Mounts', 'Montures')}</a></nav>
-  <h1>{tx('Alle Reittiere (3D)', 'All mounts (3D)', 'Toutes les montures (3D)')}</h1>
+  <div class="head">
+    <h1>{tx('Alle Reittiere (3D)', 'All mounts (3D)', 'Toutes les montures (3D)')}</h1>
+    <ViewTabs cur="allmounts" />
+  </div>
   <p class="muted">{tx('Alle Reittier-Gegenstände aus dem Spielclient, auch die nach Jabbithole erschienenen.', 'Every mount item in the game client, including those released after Jabbithole.', 'Tous les objets de monture du client, y compris ceux sortis après Jabbithole.')}
     {list ? list.length : ''}</p>
   <div class="wrap">
@@ -45,6 +49,9 @@
 </div>
 
 <style>
+  .head { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; }
+  .head h1 { margin: 0; }
+  .head + p { margin-top: .5rem; }
   .wrap { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 1rem; align-items: start; }
   @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; } }
   aside { padding: .8rem; }
