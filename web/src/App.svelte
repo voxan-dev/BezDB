@@ -10,6 +10,7 @@
   import MountGallery from './components/MountGallery.svelte';
   import Compare from './components/Compare.svelte';
   import Media from './components/Media.svelte';
+  import Credits from './components/Credits.svelte';
   import Legal from './components/Legal.svelte';
   import SearchPage from './components/SearchPage.svelte';
   import Gear from './components/Gear.svelte';
@@ -268,6 +269,8 @@
     <PatchNotes />
   {:else if type === 'media'}
     <Media />
+  {:else if type === 'credits'}
+    <Credits />
   {:else if type === 'impressum' || type === 'datenschutz'}
     <Legal page={type} />
   {:else if type === 'allmounts'}

@@ -98,6 +98,9 @@ def main():
     # Bezgelor's boss fights for the creature pages (data/encounters), from the checkout's encounter scripts
     run(py, os.path.join(HERE, 'build_encounters.py'), '--bezgelor', a.bezgelor, '--data', data, '--jh', jh,
         '--client-json', os.path.join(w, 'DB-json'), '--en', en, '--de', de, '--fr', fr)
+    # the game's credits (data/credits) and the voice actors on the creature pages, from UI/credits.xml per language
+    run(py, os.path.join(HERE, 'build_credits.py'), '--client', a.client, '--unpack', unpack, '--work', w,
+        '--client-json', os.path.join(w, 'DB-json'), '--en', en, '--de', de, '--fr', fr, '--data', data)
     run(py, os.path.join(HERE, 'build_icons.py'), '--client', os.path.join(w, 'client'), '--icons', os.path.join(a.out, 'icons.json'),
         '--out', os.path.join(a.out, 'icons'))
     run(py, os.path.join(HERE, 'build_maps.py'), '--client', os.path.join(w, 'client'), '--jh', jh,
