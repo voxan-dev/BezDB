@@ -3,7 +3,7 @@
   import Search from './Search.svelte';
   import Icon from './Icon.svelte';
   import { meta, list } from '../lib/data.js';
-  import ModelView from './ModelView.svelte';
+  import { light3D } from '../lib/device.js';
   import NewsGallery from './NewsGallery.svelte';
   import NewsRail from './NewsRail.svelte';
   import { L, num, tx } from '../lib/i18n.js';
@@ -28,7 +28,8 @@
   // showcase: a random mount turning in 3D, with a link to its page
   let pool = $state([]);
   let pick = $state(null);
-  Promise.all([fetch(D + 'objects/index.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null), list('mounts')]).then(([idx, mounts]) => {
+  // phones: no turning showcase (three.js and the model would load with the home page)
+  if (!light3D()) Promise.all([fetch(D + 'objects/index.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null), list('mounts')]).then(([idx, mounts]) => {
     if (!idx) return;
     pool = mounts.filter((m) => idx.mounts?.[m.id]).map((m) => ({ ...m, t: 'mounts' }));
     next();
@@ -53,7 +54,7 @@
   </section>
   {#if pick}
     <section class="show">
-      {#key pick.t + pick.id}<ModelView kind={pick.t} id={pick.id} bare spin height="300px" />{/key}
+      {#key pick.t + pick.id}{#await import('./ModelView.svelte') then M}<M.default kind={pick.t} id={pick.id} bare spin height="300px" />{/await}{/key}
       <div class="cap">
         <a href="#/{pick.t}/{pick.id}">{nm(pick)}</a>
         <button class="ghost" onclick={next}>{tx('Nächstes', 'Next', 'Suivant')}</button>

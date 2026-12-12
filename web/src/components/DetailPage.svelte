@@ -1,4 +1,5 @@
 <script>
+  import Lazy3D from './Lazy3D.svelte';
   import { D } from '../lib/base.js';
   import { detail, meta } from '../lib/data.js';
   import { app, nm, altName, remember } from '../lib/state.svelte.js';
@@ -231,7 +232,7 @@
             {#each chips as [label, v]}<div class="kv"><span>{L(label)}</span><b>{@render val(v)}</b></div>{/each}
           </div>
         {/if}
-        {#if hasModel}{#await import('./ModelView.svelte') then M}<M.default kind={type} {id} bare />{/await}{/if}
+        {#if hasModel}<Lazy3D kind={type} {id} bare />{/if}
       </div>{/if}
       {#if facts.length || typeNote}
         <div class="hr">

@@ -4,7 +4,7 @@
   // every mount item of the client (objects/mountitems.json, pipeline/build_objects.py) with its 3D model
   import { app, nm } from '../lib/state.svelte.js';
   import Icon from './Icon.svelte';
-  import ModelView from './ModelView.svelte';
+  import Lazy3D from './Lazy3D.svelte';
   import ViewTabs from './ViewTabs.svelte';
 
   const de = $derived(app.lang === 'de');
@@ -42,7 +42,7 @@
     <div class="view">
       {#if cur}
         <h2 class="q{cur.q}">{nm(cur)} <span class="muted id">#{cur.id}</span></h2>
-        {#key sel}<ModelView kind="mountitems" id={sel} />{/key}
+        {#key sel}<Lazy3D kind="mountitems" id={sel} auto />{/key}
       {/if}
     </div>
   </div>
