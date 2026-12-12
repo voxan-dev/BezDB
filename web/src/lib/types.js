@@ -270,6 +270,7 @@ export const TOOLS = {
   shiphands: { group: 'database', de: 'Shiphands', en: 'Shiphands', fr: 'Missions de vaisseau' },
   raids: { group: 'database', de: 'Raids', en: 'Raids', fr: 'Raids' },
   patchnotes: { group: 'database', de: 'Patchnotes 2014–2017', en: 'Patch notes 2014–2017', fr: 'Notes de mise à jour 2014–2017' },
+  credits: { group: 'database', de: 'Mitwirkende & Sprecher', en: 'Credits & voice cast', fr: 'Générique et doublage' },
 };
 
 // The database menu, in sections. Inside a section the first `pin` entries keep their order
@@ -281,7 +282,7 @@ export const SECTIONS = [
   { key: 'world', col: 0, de: 'Welt', en: 'World', fr: 'Monde', keys: ['zones', 'creatures', 'events', 'datacubes'] },
   { key: 'content', col: 1, de: 'Inhalte', en: 'Content', fr: 'Contenu', pin: 4, keys: ['dungeons', 'adventures', 'raids', 'shiphands', 'quests', 'contracts', 'challenges', 'missions'] },
   { key: 'collect', col: 2, de: 'Sammeln & Belohnungen', en: 'Collections & rewards', fr: 'Collections et récompenses', keys: ['achievements', 'titles', 'mounts', 'pets', 'flairs', 'factions'] },
-  { key: 'game', col: 2, de: 'Spielmechanik & Archiv', en: 'Game mechanics & archive', fr: 'Mécanique de jeu et archives', keys: ['spells', 'patchnotes'] },
+  { key: 'game', col: 2, de: 'Spielmechanik & Archiv', en: 'Game mechanics & archive', fr: 'Mécanique de jeu et archives', keys: ['spells', 'patchnotes', 'credits'] },
 ];
 
 /** Sections with their entries ([key, def]) in menu order for a language. */
